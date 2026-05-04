@@ -21,6 +21,12 @@ export const HealthCheckResponse = zod.object({
  */
 export const AnalyzeDomainBody = zod.object({
   domain: zod.string().describe("Domain to analyze (e.g. example.com)"),
+  email: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional email address to send a summary report to after analysis",
+    ),
 });
 
 export const AnalyzeDomainResponse = zod.object({
@@ -120,6 +126,12 @@ export const AnalyzeDomainResponse = zod.object({
  */
 export const GetSubdomainsBody = zod.object({
   domain: zod.string().describe("Domain to analyze (e.g. example.com)"),
+  email: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional email address to send a summary report to after analysis",
+    ),
 });
 
 export const GetSubdomainsResponse = zod.object({
@@ -140,6 +152,12 @@ export const GetSubdomainsResponse = zod.object({
  */
 export const GetDnsRecordsBody = zod.object({
   domain: zod.string().describe("Domain to analyze (e.g. example.com)"),
+  email: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional email address to send a summary report to after analysis",
+    ),
 });
 
 export const GetDnsRecordsResponse = zod.object({
@@ -166,6 +184,12 @@ export const GetDnsRecordsResponse = zod.object({
  */
 export const GetIpInfoBody = zod.object({
   domain: zod.string().describe("Domain to analyze (e.g. example.com)"),
+  email: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional email address to send a summary report to after analysis",
+    ),
 });
 
 export const GetIpInfoResponse = zod.object({

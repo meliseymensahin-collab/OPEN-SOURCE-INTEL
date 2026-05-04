@@ -310,6 +310,10 @@ components:
         domain:
           type: string
           description: Domain to analyze (e.g. example.com)
+        email:
+          type: string
+          nullable: true
+          description: Optional email address to send a summary report to after analysis
       required:
         - domain
 

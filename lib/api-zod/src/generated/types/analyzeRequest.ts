@@ -9,4 +9,6 @@
 export interface AnalyzeRequest {
   /** Domain to analyze (e.g. example.com) */
   domain: string;
+  /** Optional email address to send a summary report to after analysis */
+  email?: string | null;
 }

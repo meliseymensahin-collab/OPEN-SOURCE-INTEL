@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { Search, ShieldAlert, Activity, Crosshair, Shield, GitCompare, Bell } from "lucide-react";
+import { Search, ShieldAlert, Activity, Crosshair, Shield, GitCompare, Bell, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import {
 export default function Home() {
   const [, setLocation] = useLocation();
   const [domain, setDomain] = useState("");
+  const [email, setEmail] = useState("");
   const { data: historyData, isLoading } = useGetAnalysisHistory({ 
     query: { queryKey: getGetAnalysisHistoryQueryKey() } 
   });
@@ -27,7 +28,8 @@ export default function Home() {
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
     if (domain.trim()) {
-      setLocation(`/report/${encodeURIComponent(domain.trim())}`);
+      const path = `/report/${encodeURIComponent(domain.trim())}`;
+      setLocation(email.trim() ? `${path}?email=${encodeURIComponent(email.trim())}` : path);
     }
   };
 
@@ -67,8 +69,8 @@ export default function Home() {
         </div>
 
         {/* Search Form */}
-        <form onSubmit={handleAnalyze} className="relative w-full max-w-2xl mx-auto group">
-          <div className="absolute inset-0 bg-primary/20 rounded-md blur-xl transition-all duration-500 opacity-0 group-hover:opacity-100"></div>
+        <form onSubmit={handleAnalyze} className="relative w-full max-w-2xl mx-auto group space-y-3">
+          <div className="absolute inset-0 bg-primary/20 rounded-md blur-xl transition-all duration-500 opacity-0 group-hover:opacity-100 pointer-events-none"></div>
           <div className="relative flex items-center bg-card border border-primary/30 rounded-md shadow-2xl focus-within:border-primary transition-colors">
             <div className="pl-4">
               <Crosshair className="w-5 h-5 text-primary/70" />
@@ -91,6 +93,18 @@ export default function Home() {
                 EXECUTE SCAN
               </Button>
             </div>
+          </div>
+          <div className="relative flex items-center bg-card/60 border border-border/50 rounded-md focus-within:border-primary/60 transition-colors">
+            <div className="pl-4">
+              <Mail className="w-4 h-4 text-muted-foreground" />
+            </div>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Send report to email (optional)"
+              className="border-0 bg-transparent focus-visible:ring-0 py-4 font-mono text-sm placeholder:text-muted-foreground/40"
+            />
           </div>
         </form>
 

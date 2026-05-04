@@ -45,6 +45,7 @@ export default function Report() {
   const [, params] = useRoute("/report/:domain");
   const [, setLocation] = useLocation();
   const domain = params?.domain ? decodeURIComponent(params.domain) : "";
+  const email = new URLSearchParams(window.location.search).get("email") ?? undefined;
   
   const [report, setReport] = useState<DomainReport | null>(null);
   const [scanStep, setScanStep] = useState(0);
@@ -62,7 +63,7 @@ export default function Report() {
 
     if (!hasFired.current) {
       hasFired.current = true;
-      analyzeDomain.mutate({ data: { domain } }, {
+      analyzeDomain.mutate({ data: { domain, email: email ?? null } }, {
         onSuccess: (data) => {
           setReport(data);
         },

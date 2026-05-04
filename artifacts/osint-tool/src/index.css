@@ -69,60 +69,60 @@
 /* Base variables */
 :root {
   /* Using dark theme as default for OSINT tool */
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
+  --button-outline: rgba(255,200,220, .12);
+  --badge-outline: rgba(255,180,210, .07);
 
   --opaque-button-border-intensity: 9;
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
+  --elevate-1: rgba(255,100,180, .05);
+  --elevate-2: rgba(255,100,180, .10);
 
-  /* Deep slate/navy background */
-  --background: 220 50% 6%;
-  --foreground: 210 40% 98%;
+  /* Deep dark pink / burgundy background */
+  --background: 330 45% 7%;
+  --foreground: 320 65% 92%;
 
-  --card: 220 40% 11%;
-  --card-foreground: 210 40% 98%;
-  --card-border: 215 30% 20%;
+  --card: 330 38% 11%;
+  --card-foreground: 320 65% 92%;
+  --card-border: 330 30% 20%;
 
-  --popover: 220 40% 11%;
-  --popover-foreground: 210 40% 98%;
-  --popover-border: 215 30% 20%;
+  --popover: 330 38% 11%;
+  --popover-foreground: 320 65% 92%;
+  --popover-border: 330 30% 20%;
 
-  /* Electric cyan */
-  --primary: 180 100% 50%;
-  --primary-foreground: 220 50% 6%;
+  /* Hot pink / fuchsia primary */
+  --primary: 322 85% 65%;
+  --primary-foreground: 330 45% 7%;
 
-  --secondary: 215 30% 20%;
-  --secondary-foreground: 210 40% 98%;
+  --secondary: 330 28% 18%;
+  --secondary-foreground: 320 65% 92%;
 
-  --muted: 215 30% 15%;
-  --muted-foreground: 215 20% 65%;
+  --muted: 330 25% 14%;
+  --muted-foreground: 320 25% 62%;
 
-  --accent: 180 100% 50%;
-  --accent-foreground: 220 50% 6%;
+  --accent: 322 85% 65%;
+  --accent-foreground: 330 45% 7%;
 
   /* Critical alerts */
   --destructive: 0 84% 60%;
-  --destructive-foreground: 210 40% 98%;
+  --destructive-foreground: 320 65% 92%;
 
-  --border: 215 30% 20%;
-  --input: 215 30% 20%;
-  --ring: 180 100% 50%;
+  --border: 330 28% 21%;
+  --input: 330 28% 21%;
+  --ring: 322 85% 65%;
 
-  --sidebar: 220 40% 9%;
-  --sidebar-foreground: 210 40% 98%;
-  --sidebar-border: 215 30% 20%;
-  --sidebar-primary: 180 100% 50%;
-  --sidebar-primary-foreground: 220 50% 6%;
-  --sidebar-accent: 215 30% 15%;
-  --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-ring: 180 100% 50%;
+  --sidebar: 330 40% 9%;
+  --sidebar-foreground: 320 65% 92%;
+  --sidebar-border: 330 28% 21%;
+  --sidebar-primary: 322 85% 65%;
+  --sidebar-primary-foreground: 330 45% 7%;
+  --sidebar-accent: 330 25% 14%;
+  --sidebar-accent-foreground: 320 65% 92%;
+  --sidebar-ring: 322 85% 65%;
 
-  --chart-1: 180 100% 50%; /* Cyan */
-  --chart-2: 120 100% 50%; /* Neon Green */
-  --chart-3: 40 100% 50%;  /* Amber */
+  --chart-1: 322 85% 65%;  /* Hot pink */
+  --chart-2: 280 80% 68%;  /* Soft purple */
+  --chart-3: 350 90% 72%;  /* Rose */
   --chart-4: 0 84% 60%;    /* Red */
-  --chart-5: 280 100% 60%; /* Purple */
+  --chart-5: 300 70% 60%;  /* Magenta */
 
   --app-font-sans: 'Space Mono', 'Inter', monospace;
   --app-font-serif: Georgia, serif;
@@ -214,14 +214,14 @@
 }
 
 .scan-pulse {
-  box-shadow: 0 0 0 0 rgba(0, 255, 255, 0.7);
-  animation: pulse-cyan 2s infinite;
+  box-shadow: 0 0 0 0 rgba(240, 80, 160, 0.7);
+  animation: pulse-pink 2s infinite;
 }
 
-@keyframes pulse-cyan {
-  0% { box-shadow: 0 0 0 0 rgba(0, 255, 255, 0.7); }
-  70% { box-shadow: 0 0 0 10px rgba(0, 255, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(0, 255, 255, 0); }
+@keyframes pulse-pink {
+  0% { box-shadow: 0 0 0 0 rgba(240, 80, 160, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(240, 80, 160, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(240, 80, 160, 0); }
 }
 
 @keyframes float {

@@ -28,6 +28,49 @@ function isValidDomain(domain: string): boolean {
   return /^[a-zA-Z0-9][a-zA-Z0-9-_.]{1,253}[a-zA-Z0-9]$/.test(domain) && domain.includes(".");
 }
 
+async function sendScanReportEmail(opts: { to: string; report: Awaited<ReturnType<typeof analyzeDomain>> }): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return;
+  const { to, report } = opts;
+  const level = report.riskScore.level.toUpperCase();
+  const score = report.riskScore.overall;
+  const levelColor = level === "CRITICAL" || level === "HIGH" ? "#ef4444" : level === "MEDIUM" ? "#f59e0b" : "#22c55e";
+  const cves = (report.vulns ?? []).slice(0, 10).join(", ") || "None detected";
+  const ports = report.openPorts.map(p => `${p.port}${p.service ? ` (${p.service})` : ""}`).join(", ") || "None";
+  const subs = report.subdomains.slice(0, 8).map(s => s.name).join(", ") || "None";
+  const hasCves = (report.vulns ?? []).length > 0;
+  const html = `
+    <div style="font-family:monospace;background:#1a0a14;color:#f0c0d8;padding:24px;border-radius:8px;max-width:600px">
+      <h2 style="color:#e060a0;margin-top:0">🔍 OSINT Scan Report — ${report.domain}</h2>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+        <tr><td style="padding:6px 0;color:#c080a0">Risk Level</td>
+            <td style="padding:6px 0;font-weight:bold;color:${levelColor}">${level}</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">Risk Score</td>
+            <td style="padding:6px 0;font-weight:bold;color:${levelColor}">${score}/100</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">IP Address</td>
+            <td style="padding:6px 0">${report.ipAddress ?? "N/A"}</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">Hosting</td>
+            <td style="padding:6px 0">${report.hostingType ?? "Unknown"}</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">Country</td>
+            <td style="padding:6px 0">${report.country ?? "N/A"}</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">Open Ports</td>
+            <td style="padding:6px 0">${ports}</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">CVEs Found</td>
+            <td style="padding:6px 0;color:${hasCves ? "#ef4444" : "#22c55e"}">${cves}</td></tr>
+        <tr><td style="padding:6px 0;color:#c080a0">Subdomains</td>
+            <td style="padding:6px 0">${subs}</td></tr>
+      </table>
+      <hr style="border-color:#4a1a30;margin:16px 0"/>
+      <p style="color:#805060;font-size:11px;margin:0">OSINT Domain Analyzer — automated scan report</p>
+    </div>`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "OSINT Reports <alerts@resend.dev>", to, subject: `🔍 OSINT Report: ${report.domain} — Risk ${level} (${score}/100)`, html }),
+  });
+  if (!res.ok) throw new Error(`Resend API error: ${res.status}`);
+}
+
 router.post("/osint/analyze", async (req, res): Promise<void> => {
   const parsed = AnalyzeDomainBody.safeParse(req.body);
   if (!parsed.success) {
@@ -35,7 +78,7 @@ router.post("/osint/analyze", async (req, res): Promise<void> => {
     return;
   }
 
-  const { domain } = parsed.data;
+  const { domain, email } = parsed.data;
   if (!isValidDomain(domain)) {
     res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
     return;
@@ -56,6 +99,13 @@ router.post("/osint/analyze", async (req, res): Promise<void> => {
       });
     } catch (dbErr) {
       req.log.warn({ dbErr }, "Failed to save analysis to history");
+    }
+
+    // Send email report if requested
+    if (email) {
+      void sendScanReportEmail({ to: email, report }).catch(err =>
+        req.log.warn({ err }, "Failed to send scan report email")
+      );
     }
 
     res.json(AnalyzeDomainResponse.parse(report));
