@@ -395,9 +395,16 @@ export default function Report() {
                       </TableHeader>
                       <TableBody>
                         {report.subdomains.map((sub, i) => (
-                          <TableRow key={i} className="hover:bg-muted/30">
-                            <TableCell className="font-mono font-medium text-primary/90">{sub.name}</TableCell>
-                            <TableCell className="font-mono text-muted-foreground">{sub.ip || '-'}</TableCell>
+                          <TableRow key={i} className={`hover:bg-muted/30 ${(sub as any).status === 'inactive' ? 'opacity-60' : ''}`}>
+                            <TableCell className="font-mono font-medium text-primary/90">
+                              <div className="flex items-center gap-2">
+                                {sub.name}
+                                {(sub as any).status === 'inactive' && (
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200 text-gray-600 border border-gray-300">stale</span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-mono text-muted-foreground">{sub.ip || <span className="text-xs text-muted-foreground/60 italic">DNS çözümlenmedi</span>}</TableCell>
                             <TableCell className="font-mono text-xs">
                               <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
                             </TableCell>

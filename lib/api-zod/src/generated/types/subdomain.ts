@@ -5,10 +5,12 @@
  * OSINT Domain Analysis API
  * OpenAPI spec version: 0.1.0
  */
+import type { SubdomainStatus } from "./subdomainStatus";
 
 export interface Subdomain {
   name: string;
   ip?: string;
   source: string;
   firstSeen?: string;
+  status?: SubdomainStatus;
 }

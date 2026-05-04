@@ -54,11 +54,20 @@ export interface SecurityCheck {
   riskLevel: SecurityCheckRiskLevel;
 }
 
+export type SubdomainStatus =
+  (typeof SubdomainStatus)[keyof typeof SubdomainStatus];
+
+export const SubdomainStatus = {
+  active: "active",
+  inactive: "inactive",
+} as const;
+
 export interface Subdomain {
   name: string;
   ip?: string;
   source: string;
   firstSeen?: string;
+  status?: SubdomainStatus;
 }
 
 export interface TechInfo {

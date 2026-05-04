@@ -13,6 +13,7 @@ export interface Subdomain {
   ip?: string;
   source: string;
   firstSeen?: string;
+  status?: "active" | "inactive";
 }
 
 export interface TechInfo {
@@ -937,27 +938,27 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     ipAddress ? getIpInfo(ipAddress)   : Promise.resolve({}),
   ]);
 
-  // Enrich subdomains with IPs — filter out any that don't resolve in DNS (stale data)
-  const enrichedSubdomains = (await Promise.all(
+  // Enrich subdomains with IPs — mark non-resolving ones as inactive instead of dropping
+  const enrichedSubdomains = await Promise.all(
     subdomains.slice(0, 30).map(async (sub) => {
       try {
         const ips = await dns.resolve4(sub.name);
-        return { ...sub, ip: ips[0] };
+        return { ...sub, ip: ips[0], status: "active" as const };
       } catch {
         try {
           await dns.resolve6(sub.name);
-          return sub; // IPv6 only, no A record
+          return { ...sub, status: "active" as const };
         } catch {
           try {
             await dns.resolveCname(sub.name);
-            return sub; // CNAME pointing elsewhere
+            return { ...sub, status: "active" as const };
           } catch {
-            return null; // doesn't resolve at all — drop regardless of source
+            return { ...sub, status: "inactive" as const }; // stale passive DNS — show but flag it
           }
         }
       }
     })
-  )).filter((s): s is NonNullable<typeof s> => s !== null);
+  );
 
   // Technologies: DNS/SSL base + Shodan banner enrichment
   const baseTechs    = detectTechnologies(domain, dnsRecords, ssl);

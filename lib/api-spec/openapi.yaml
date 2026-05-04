@@ -371,6 +371,9 @@ components:
           type: string
         firstSeen:
           type: string
+        status:
+          type: string
+          enum: [active, inactive]
       required:
         - name
         - source

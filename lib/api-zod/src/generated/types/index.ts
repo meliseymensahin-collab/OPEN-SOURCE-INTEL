@@ -39,4 +39,5 @@ export * from "./securityCheckStatus";
 export * from "./sslInfo";
 export * from "./subdomain";
 export * from "./subdomainsResponse";
+export * from "./subdomainStatus";
 export * from "./techInfo";

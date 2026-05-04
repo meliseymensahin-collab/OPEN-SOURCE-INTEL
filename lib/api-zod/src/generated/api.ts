@@ -52,6 +52,7 @@ export const AnalyzeDomainResponse = zod.object({
       ip: zod.string().optional(),
       source: zod.string(),
       firstSeen: zod.string().optional(),
+      status: zod.enum(["active", "inactive"]).optional(),
     }),
   ),
   technologies: zod.array(
@@ -142,6 +143,7 @@ export const GetSubdomainsResponse = zod.object({
       ip: zod.string().optional(),
       source: zod.string(),
       firstSeen: zod.string().optional(),
+      status: zod.enum(["active", "inactive"]).optional(),
     }),
   ),
   total: zod.number(),
@@ -250,6 +252,7 @@ export const GetAnalysisByIdResponse = zod.object({
       ip: zod.string().optional(),
       source: zod.string(),
       firstSeen: zod.string().optional(),
+      status: zod.enum(["active", "inactive"]).optional(),
     }),
   ),
   technologies: zod.array(
