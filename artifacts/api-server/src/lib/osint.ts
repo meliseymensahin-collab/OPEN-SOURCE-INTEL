@@ -382,9 +382,22 @@ async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
   }
 }
 
+async function fetchWithRetry(url: string, timeoutMs: number, retries = 3): Promise<unknown> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    if (attempt > 0) await new Promise(r => setTimeout(r, 1200 * attempt));
+    try { return await fetchJson(url, timeoutMs); }
+    catch (err) { lastErr = err; }
+  }
+  throw lastErr;
+}
+
 async function fetchSubdomainsFromCrtSh(domain: string): Promise<Subdomain[]> {
   try {
-    const data = await fetchJson(`https://crt.sh/?q=%.${domain}&output=json`) as Array<{name_value: string; not_before?: string}>;
+    const data = await fetchWithRetry(
+      `https://crt.sh/?q=%.${domain}&output=json&deduplicate=Y`,
+      20000, 3
+    ) as Array<{name_value: string; not_before?: string}>;
     if (!Array.isArray(data)) return [];
     const seen = new Set<string>();
     const results: Subdomain[] = [];
@@ -392,7 +405,7 @@ async function fetchSubdomainsFromCrtSh(domain: string): Promise<Subdomain[]> {
       const names = entry.name_value.split("\n");
       for (const name of names) {
         const clean = name.trim().replace(/^\*\./, "");
-        if (clean && !seen.has(clean) && clean !== domain && clean.endsWith(domain)) {
+        if (clean && !seen.has(clean) && clean !== domain && clean.endsWith(`.${domain}`)) {
           seen.add(clean);
           results.push({
             name: clean,
@@ -402,11 +415,85 @@ async function fetchSubdomainsFromCrtSh(domain: string): Promise<Subdomain[]> {
         }
       }
     }
-    return results.slice(0, 50);
+    return results.slice(0, 80);
   } catch (err) {
     logger.warn({ err, domain }, "crt.sh lookup failed");
     return [];
   }
+}
+
+async function fetchSubdomainsFromHackerTarget(domain: string): Promise<Subdomain[]> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(`https://api.hackertarget.com/hostsearch/?q=${domain}`, { signal: controller.signal });
+      if (!res.ok) return [];
+      const text = await res.text();
+      if (text.includes("error") || text.includes("API count exceeded")) return [];
+      const seen = new Set<string>();
+      const results: Subdomain[] = [];
+      for (const line of text.split("\n")) {
+        const [name, ip] = line.split(",");
+        const clean = (name ?? "").trim();
+        if (clean && clean.endsWith(`.${domain}`) && !seen.has(clean)) {
+          seen.add(clean);
+          results.push({ name: clean, ip: (ip ?? "").trim() || undefined, source: "hackertarget" });
+        }
+      }
+      return results.slice(0, 80);
+    } finally { clearTimeout(timer); }
+  } catch (err) {
+    logger.warn({ err, domain }, "HackerTarget lookup failed");
+    return [];
+  }
+}
+
+async function fetchSubdomainsFromOTX(domain: string): Promise<Subdomain[]> {
+  try {
+    const data = await fetchJson(
+      `https://otx.alienvault.com/api/v1/indicators/domain/${domain}/passive_dns`,
+      15000
+    ) as { passive_dns?: Array<{ hostname: string }> };
+    if (!Array.isArray(data?.passive_dns)) return [];
+    const seen = new Set<string>();
+    const results: Subdomain[] = [];
+    for (const entry of data.passive_dns) {
+      const clean = (entry.hostname ?? "").trim().toLowerCase();
+      if (clean && clean.endsWith(`.${domain}`) && !seen.has(clean)) {
+        seen.add(clean);
+        results.push({ name: clean, source: "otx" });
+      }
+    }
+    return results.slice(0, 80);
+  } catch (err) {
+    logger.warn({ err, domain }, "OTX lookup failed");
+    return [];
+  }
+}
+
+async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
+  const [crtSh, hackerTarget, otx] = await Promise.allSettled([
+    fetchSubdomainsFromCrtSh(domain),
+    fetchSubdomainsFromHackerTarget(domain),
+    fetchSubdomainsFromOTX(domain),
+  ]);
+
+  const seen = new Set<string>();
+  const merged: Subdomain[] = [];
+
+  const addAll = (items: Subdomain[]) => {
+    for (const sub of items) {
+      if (!seen.has(sub.name)) { seen.add(sub.name); merged.push(sub); }
+    }
+  };
+
+  if (crtSh.status === "fulfilled")       addAll(crtSh.value);
+  if (hackerTarget.status === "fulfilled") addAll(hackerTarget.value);
+  if (otx.status === "fulfilled")          addAll(otx.value);
+
+  logger.info({ domain, total: merged.length, crtSh: crtSh.status, hackerTarget: hackerTarget.status, otx: otx.status }, "Subdomain discovery complete");
+  return merged.slice(0, 100);
 }
 
 async function resolveDnsRecords(domain: string): Promise<DnsRecord[]> {
@@ -584,7 +671,7 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
   // Kick off all independent operations in parallel
   const [dnsRecords, subdomains, ssl] = await Promise.all([
     resolveDnsRecords(domain),
-    fetchSubdomainsFromCrtSh(domain),
+    fetchSubdomains(domain),
     getSslInfo(domain),
   ]);
 

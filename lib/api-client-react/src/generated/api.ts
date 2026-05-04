@@ -534,6 +534,93 @@ export function useGetAnalysisHistory<
 }
 
 /**
+ * @summary Get a full stored analysis report by ID
+ */
+export const getGetAnalysisByIdUrl = (id: number) => {
+  return `/api/osint/history/${id}`;
+};
+
+export const getAnalysisById = async (
+  id: number,
+  options?: RequestInit,
+): Promise<DomainReport> => {
+  return customFetch<DomainReport>(getGetAnalysisByIdUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAnalysisByIdQueryKey = (id: number) => {
+  return [`/api/osint/history/${id}`] as const;
+};
+
+export const getGetAnalysisByIdQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAnalysisById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAnalysisById>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAnalysisByIdQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalysisById>>> = ({
+    signal,
+  }) => getAnalysisById(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAnalysisById>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAnalysisByIdQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAnalysisById>>
+>;
+export type GetAnalysisByIdQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a full stored analysis report by ID
+ */
+
+export function useGetAnalysisById<
+  TData = Awaited<ReturnType<typeof getAnalysisById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAnalysisById>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAnalysisByIdQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Get CVE detail from NVD
  */
 export const getGetCveDetailUrl = (cveId: string) => {

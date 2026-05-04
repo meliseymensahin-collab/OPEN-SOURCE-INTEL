@@ -12,7 +12,9 @@ import {
   GetIpInfoResponse,
   GetAnalysisHistoryResponse,
   GetCveDetailResponse,
+  GetAnalysisByIdResponse,
 } from "@workspace/api-zod";
+import { eq } from "drizzle-orm";
 import { analyzeDomain } from "../lib/osint";
 import dns from "node:dns/promises";
 
@@ -287,6 +289,29 @@ router.get("/osint/cve/:cveId", async (req, res): Promise<void> => {
   } catch (err) {
     req.log.error({ err, cveId }, "CVE lookup failed");
     res.status(500).json({ error: "lookup_failed", message: "Failed to retrieve CVE details." });
+  }
+});
+
+router.get("/osint/history/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "invalid_id", message: "ID must be a number." });
+    return;
+  }
+  try {
+    const rows = await db
+      .select()
+      .from(analysesTable)
+      .where(eq(analysesTable.id, id))
+      .limit(1);
+    if (!rows.length) {
+      res.status(404).json({ error: "not_found", message: "Analysis not found." });
+      return;
+    }
+    res.json(GetAnalysisByIdResponse.parse(rows[0].reportData));
+  } catch (err) {
+    req.log.error({ err, id }, "Failed to fetch analysis by id");
+    res.status(500).json({ error: "fetch_failed", message: "Failed to retrieve analysis." });
   }
 });
 

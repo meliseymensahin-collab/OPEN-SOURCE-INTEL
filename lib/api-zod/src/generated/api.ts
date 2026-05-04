@@ -197,6 +197,105 @@ export const GetAnalysisHistoryResponse = zod.object({
 });
 
 /**
+ * @summary Get a full stored analysis report by ID
+ */
+export const GetAnalysisByIdParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetAnalysisByIdResponse = zod.object({
+  domain: zod.string(),
+  analyzedAt: zod.string(),
+  ipAddress: zod.string().optional(),
+  asn: zod.string().optional(),
+  asnOrg: zod.string().optional(),
+  country: zod.string().optional(),
+  city: zod.string().optional(),
+  isp: zod.string().optional(),
+  hostingType: zod.string().optional(),
+  dnsRecords: zod.array(
+    zod.object({
+      type: zod.string(),
+      value: zod.string(),
+      ttl: zod.number().optional(),
+    }),
+  ),
+  subdomains: zod.array(
+    zod.object({
+      name: zod.string(),
+      ip: zod.string().optional(),
+      source: zod.string(),
+      firstSeen: zod.string().optional(),
+    }),
+  ),
+  technologies: zod.array(
+    zod.object({
+      category: zod.string(),
+      name: zod.string(),
+      version: zod.string().optional(),
+      confidence: zod.number().optional(),
+    }),
+  ),
+  ssl: zod
+    .object({
+      issuer: zod.string(),
+      validFrom: zod.string(),
+      validTo: zod.string(),
+      daysRemaining: zod.number().optional(),
+      grade: zod.string().optional(),
+    })
+    .optional(),
+  securityChecks: zod.array(
+    zod.object({
+      name: zod.string(),
+      status: zod.enum(["pass", "fail", "warning", "unknown"]),
+      description: zod.string(),
+      riskLevel: zod.enum(["low", "medium", "high", "critical"]),
+    }),
+  ),
+  riskScore: zod.object({
+    overall: zod.number(),
+    level: zod.enum(["low", "medium", "high", "critical"]),
+    breakdown: zod.object({
+      emailSecurity: zod.number(),
+      networkSecurity: zod.number(),
+      sslSecurity: zod.number(),
+      dnsSecurity: zod.number(),
+    }),
+  }),
+  emailAddresses: zod.array(zod.string()),
+  os: zod.string().optional(),
+  openPorts: zod.array(
+    zod.object({
+      port: zod.number(),
+      service: zod.string(),
+      risk: zod.enum(["low", "medium", "high", "critical"]),
+      banner: zod.string().optional(),
+      product: zod.string().optional(),
+      version: zod.string().optional(),
+    }),
+  ),
+  sharedHosting: zod.array(zod.string()),
+  graphNodes: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["domain", "subdomain", "ip", "mx", "ns"]),
+      ip: zod.string().optional(),
+    }),
+  ),
+  graphEdges: zod.array(
+    zod.object({
+      source: zod.string(),
+      target: zod.string(),
+      label: zod.string().optional(),
+    }),
+  ),
+  vulns: zod.array(zod.string()).optional(),
+  shodanTags: zod.array(zod.string()).optional(),
+});
+
+/**
  * @summary Get CVE detail from NVD
  */
 export const GetCveDetailParams = zod.object({

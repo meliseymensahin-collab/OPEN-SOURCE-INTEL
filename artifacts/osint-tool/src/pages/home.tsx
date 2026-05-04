@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { Search, ShieldAlert, Activity, Crosshair, Shield } from "lucide-react";
+import { Search, ShieldAlert, Activity, Crosshair, Shield, GitCompare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useGetAnalysisHistory, getGetAnalysisHistoryQueryKey } from "@workspace/api-client-react";
 
 export default function Home() {
@@ -69,11 +69,22 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8">
           <div className="col-span-1 md:col-span-2">
             <Card className="border-primary/20 bg-card/50 backdrop-blur">
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
                 <CardTitle className="flex items-center text-sm font-bold uppercase tracking-wider text-muted-foreground">
                   <Activity className="w-4 h-4 mr-2" />
                   Recent Operations
                 </CardTitle>
+                {historyData && historyData.items.length >= 2 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLocation("/compare")}
+                    className="font-mono text-xs border-primary/30 hover:bg-primary/10 hover:text-primary"
+                  >
+                    <GitCompare className="w-3 h-3 mr-1" />
+                    COMPARE
+                  </Button>
+                )}
               </CardHeader>
               <CardContent>
                 {isLoading ? (
@@ -84,7 +95,7 @@ export default function Home() {
                   </div>
                 ) : historyData?.items && historyData.items.length > 0 ? (
                   <div className="space-y-2">
-                    {historyData.items.slice(0, 5).map((item) => (
+                    {historyData.items.slice(0, 8).map((item) => (
                       <button
                         key={item.id}
                         onClick={() => setLocation(`/report/${item.domain}`)}
@@ -93,6 +104,7 @@ export default function Home() {
                       >
                         <div className="flex items-center space-x-3">
                           <span className="font-mono font-medium group-hover:text-primary transition-colors">{item.domain}</span>
+                          <span className="text-xs text-muted-foreground font-mono hidden sm:block">#{item.id}</span>
                         </div>
                         <div className="flex items-center space-x-4">
                           <span className="text-xs text-muted-foreground font-mono">
@@ -100,8 +112,8 @@ export default function Home() {
                           </span>
                           <span className={`text-xs px-2 py-1 rounded font-bold uppercase ${
                             item.riskLevel === 'critical' ? 'bg-destructive/20 text-destructive' :
-                            item.riskLevel === 'high' ? 'bg-destructive/20 text-destructive' :
-                            item.riskLevel === 'medium' ? 'bg-amber-500/20 text-amber-500' :
+                            item.riskLevel === 'high'     ? 'bg-destructive/20 text-destructive' :
+                            item.riskLevel === 'medium'   ? 'bg-amber-500/20 text-amber-500' :
                             'bg-green-500/20 text-green-500'
                           }`}>
                             {item.riskLevel}
