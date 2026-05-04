@@ -566,7 +566,77 @@ const COMMON_SUBDOMAINS = [
   "host","mx","smtp2","mail2","email","newsletter","list","news","forum","chat","video","meet",
   "conference","monitor","nagios","grafana","kibana","elastic","jenkins","ci","deploy","status",
   "health","ping","api2","v1","v2","old","new","staging2","uat","qa","prod","production",
+  // Turkish municipality / government specific
+  "e","etahsilat","tahsilat","ebelediye","edevlet","eodeme","odeme","basvuru","hizmet",
+  "ilan","ihale","evrak","belge","bilgi","duyuru","meclis","muhtarlik","nufus","izin",
+  "ruhsat","imar","kentrehberi","bimer","cbs","gis","harita","kent","smart","akilli",
+  "earsiv","arsiv","belgesorgu","vezneler","online","destek","halk","talep","sozlesme",
+  "intranet2","ekampus","ogrenci","personel","sgk","vergi","gelir","beyan",
 ];
+
+async function fetchSubdomainsFromHttpCrawl(domain: string): Promise<Subdomain[]> {
+  const seen = new Set<string>();
+  const results: Subdomain[] = [];
+  const subdomainPattern = new RegExp(`https?://([a-z0-9._-]+\\.${domain.replace(/\./g, "\\.")})`, "gi");
+
+  const extractFromText = (text: string) => {
+    for (const m of text.matchAll(subdomainPattern)) {
+      const name = m[1].toLowerCase();
+      if (!seen.has(name) && name !== domain) {
+        seen.add(name);
+        results.push({ name, source: "httpcrawl" });
+      }
+    }
+  };
+
+  const urls = [
+    `https://${domain}`,
+    `http://${domain}`,
+    `https://${domain}/robots.txt`,
+    `https://${domain}/sitemap.xml`,
+    `https://${domain}/sitemap_index.xml`,
+  ];
+
+  const fetchPage = async (url: string): Promise<string> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; osint-crawler/1.0)" },
+        redirect: "follow",
+      });
+      if (!res.ok) return "";
+      return await res.text();
+    } catch { return ""; }
+    finally { clearTimeout(timer); }
+  };
+
+  try {
+    const pages = await Promise.allSettled(urls.map(fetchPage));
+    for (const p of pages) {
+      if (p.status === "fulfilled" && p.value) extractFromText(p.value);
+    }
+
+    // Follow first few internal links to find more subdomains
+    const firstPage = pages[0];
+    if (firstPage.status === "fulfilled" && firstPage.value) {
+      const links = [...firstPage.value.matchAll(/href=["']([^"']+)["']/gi)]
+        .map(m => m[1])
+        .filter(href => href.startsWith("https://") || href.startsWith("http://"))
+        .filter(href => href.includes(domain))
+        .slice(0, 10);
+      const linked = await Promise.allSettled(links.map(fetchPage));
+      for (const p of linked) {
+        if (p.status === "fulfilled" && p.value) extractFromText(p.value);
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, domain }, "HTTP crawl subdomain discovery failed");
+  }
+
+  return results;
+}
 
 async function bruteforceSubdomains(domain: string): Promise<Subdomain[]> {
   const results: Subdomain[] = [];
@@ -600,7 +670,7 @@ async function bruteforceSubdomains(domain: string): Promise<Subdomain[]> {
 }
 
 async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
-  const [crtSh, hackerTarget, otx, anubis, rapidDns, urlScan, bruteforce] = await Promise.allSettled([
+  const [crtSh, hackerTarget, otx, anubis, rapidDns, urlScan, bruteforce, httpCrawl] = await Promise.allSettled([
     fetchSubdomainsFromCrtSh(domain),
     fetchSubdomainsFromHackerTarget(domain),
     fetchSubdomainsFromOTX(domain),
@@ -608,6 +678,7 @@ async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
     fetchSubdomainsFromRapidDNS(domain),
     fetchSubdomainsFromUrlScan(domain),
     bruteforceSubdomains(domain),
+    fetchSubdomainsFromHttpCrawl(domain),
   ]);
 
   const seen = new Set<string>();
@@ -626,12 +697,14 @@ async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
   if (rapidDns.status === "fulfilled")     addAll(rapidDns.value);
   if (urlScan.status === "fulfilled")      addAll(urlScan.value);
   if (bruteforce.status === "fulfilled")   addAll(bruteforce.value);
+  if (httpCrawl.status === "fulfilled")    addAll(httpCrawl.value);
 
   logger.info({
     domain, total: merged.length,
     crtSh: crtSh.status, hackerTarget: hackerTarget.status, otx: otx.status,
     anubis: anubis.status, rapidDns: rapidDns.status, urlScan: urlScan.status,
     bruteforce: bruteforce.status === "fulfilled" ? bruteforce.value.length : "rejected",
+    httpCrawl: httpCrawl.status === "fulfilled" ? httpCrawl.value.length : "rejected",
   }, "Subdomain discovery complete");
   return merged.slice(0, 200);
 }
