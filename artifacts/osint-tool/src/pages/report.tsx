@@ -302,43 +302,45 @@ export default function Report() {
                 <CardDescription className="font-mono text-xs">Keşfedilen subdomain'ler ve IP adresleri</CardDescription>
               </CardHeader>
               <CardContent>
-                {report.subdomains.length > 0 ? (
-                  <div className="overflow-x-auto rounded-md border border-border">
-                    <Table>
-                      <TableHeader className="bg-muted/50">
-                        <TableRow>
-                          <TableHead className="font-mono font-bold">Subdomain</TableHead>
-                          <TableHead className="font-mono font-bold">IP Address</TableHead>
-                          <TableHead className="font-mono font-bold">Kaynak</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {report.subdomains.map((sub, i) => (
-                          <TableRow key={i} className={`hover:bg-muted/30 ${(sub as any).status === 'inactive' ? 'opacity-60' : ''}`}>
-                            <TableCell className="font-mono font-medium text-primary/90">
-                              <div className="flex items-center gap-2">
-                                {sub.name}
-                                {(sub as any).status === 'inactive' && (
-                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200 text-gray-600 border border-gray-300">stale</span>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell className="font-mono text-muted-foreground">
-                              {sub.ip || <span className="text-xs text-muted-foreground/60 italic">DNS çözümlenmedi</span>}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs">
-                              <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                ) : (
-                  <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
-                    Subdomain bulunamadı.
-                  </div>
-                )}
+                {(() => {
+                  const active = report.subdomains.filter((s: any) => s.status !== 'inactive');
+                  const staleCount = report.subdomains.length - active.length;
+                  return active.length > 0 ? (
+                    <>
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <Table>
+                          <TableHeader className="bg-muted/50">
+                            <TableRow>
+                              <TableHead className="font-mono font-bold">Subdomain</TableHead>
+                              <TableHead className="font-mono font-bold">IP Address</TableHead>
+                              <TableHead className="font-mono font-bold">Kaynak</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {active.map((sub: any, i: number) => (
+                              <TableRow key={i} className="hover:bg-muted/30">
+                                <TableCell className="font-mono font-medium text-primary/90">{sub.name}</TableCell>
+                                <TableCell className="font-mono text-muted-foreground">{sub.ip || '-'}</TableCell>
+                                <TableCell className="font-mono text-xs">
+                                  <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                      {staleCount > 0 && (
+                        <p className="text-xs font-mono text-muted-foreground/60 mt-2">
+                          + {staleCount} DNS'de çözümlenemeyen stale kayıt gizlendi
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                      Subdomain bulunamadı.
+                    </div>
+                  );
+                })()}
               </CardContent>
             </Card>
 
