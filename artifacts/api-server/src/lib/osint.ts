@@ -640,6 +640,19 @@ async function fetchSubdomainsFromHttpCrawl(domain: string): Promise<Subdomain[]
 }
 
 async function bruteforceSubdomains(domain: string): Promise<Subdomain[]> {
+  // Wildcard DNS tespiti: rastgele bir subdomain resolve ederse wildcard var demektir,
+  // brute-force'u atla (tüm wordlist sahte pozitif döner).
+  const garbageLabel = `xn--thisdoesnotexist-${Math.random().toString(36).slice(2, 10)}`;
+  const wildcardIps = new Set<string>();
+  try {
+    const wcIps = await dns.resolve4(`${garbageLabel}.${domain}`);
+    wcIps.forEach(ip => wildcardIps.add(ip));
+    logger.warn({ domain, wildcardIps: [...wildcardIps] }, "Wildcard DNS detected – skipping brute-force to avoid false positives");
+    return [];
+  } catch {
+    // Wildcard yok, devam
+  }
+
   const results: Subdomain[] = [];
   const concurrency = 20;
   const names = COMMON_SUBDOMAINS.map(s => `${s}.${domain}`);
@@ -649,7 +662,9 @@ async function bruteforceSubdomains(domain: string): Promise<Subdomain[]> {
     const resolved = await Promise.allSettled(
       batch.map(async (fqdn) => {
         try {
-          await dns.resolve4(fqdn);
+          const ips = await dns.resolve4(fqdn);
+          // Tüm IP'ler wildcard IP'siyle aynıysa (edge case) atla
+          if (ips.length > 0 && ips.every(ip => wildcardIps.has(ip))) return null;
           return fqdn;
         } catch {
           try {
