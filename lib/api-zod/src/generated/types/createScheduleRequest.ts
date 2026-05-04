@@ -10,4 +10,5 @@ import type { CreateScheduleRequestFrequency } from "./createScheduleRequestFreq
 export interface CreateScheduleRequest {
   domain: string;
   frequency: CreateScheduleRequestFrequency;
+  email?: string | null;
 }

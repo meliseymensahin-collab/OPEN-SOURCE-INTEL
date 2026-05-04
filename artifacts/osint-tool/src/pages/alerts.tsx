@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import {
   ArrowLeft, Bell, BellOff, Plus, Minus, Bug, Network,
   Globe, TrendingUp, TrendingDown, Clock, Trash2, Calendar,
-  Shield, ChevronDown, ChevronRight, CheckCheck
+  Shield, ChevronDown, ChevronRight, CheckCheck, Mail
 } from "lucide-react";
 import {
   useListAlerts,
@@ -185,6 +185,7 @@ function ScheduleRow({ schedule, onDelete }: { schedule: Schedule; onDelete: (id
 export default function Alerts() {
   const [, setLocation] = useLocation();
   const [newDomain, setNewDomain] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
   const [showForm, setShowForm] = useState(false);
   const qc = useQueryClient();
@@ -208,6 +209,7 @@ export default function Alerts() {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getListSchedulesQueryKey() });
         setNewDomain("");
+        setNewEmail("");
         setShowForm(false);
       }
     }
@@ -229,7 +231,7 @@ export default function Alerts() {
 
   function handleAddSchedule() {
     if (!newDomain.trim()) return;
-    createSchedule.mutate({ data: { domain: newDomain.trim(), frequency } });
+    createSchedule.mutate({ data: { domain: newDomain.trim(), frequency, email: newEmail.trim() || null } });
   }
 
   return (
@@ -290,7 +292,7 @@ export default function Alerts() {
 
           {showForm && (
             <Card className="border-primary/30 bg-primary/5">
-              <CardContent className="p-4">
+              <CardContent className="p-4 space-y-3">
                 <div className="flex gap-3 flex-wrap">
                   <Input
                     placeholder="domain.com"
@@ -312,6 +314,19 @@ export default function Alerts() {
                       </button>
                     ))}
                   </div>
+                </div>
+                <div className="flex gap-3 flex-wrap items-center">
+                  <div className="relative flex-1 min-w-48">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                    <Input
+                      type="email"
+                      placeholder="alert@email.com (optional)"
+                      value={newEmail}
+                      onChange={e => setNewEmail(e.target.value)}
+                      onKeyDown={e => e.key === "Enter" && handleAddSchedule()}
+                      className="pl-8 font-mono text-sm bg-background border-border/60"
+                    />
+                  </div>
                   <Button
                     onClick={handleAddSchedule}
                     disabled={!newDomain.trim() || createSchedule.isPending}
@@ -320,6 +335,9 @@ export default function Alerts() {
                     {createSchedule.isPending ? "Saving…" : "Schedule"}
                   </Button>
                 </div>
+                <p className="text-[11px] text-muted-foreground font-mono">
+                  Email is optional — if set, you'll receive a notification whenever changes are detected.
+                </p>
               </CardContent>
             </Card>
           )}

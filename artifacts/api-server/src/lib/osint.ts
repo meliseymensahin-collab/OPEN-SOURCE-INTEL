@@ -761,13 +761,34 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
   const vulns = shodan?.vulns ? Object.keys(shodan.vulns) : undefined;
   const shodanTags = shodan?.tags ?? undefined;
 
-  // Authoritative location/org: Shodan > ipapi
+  // Authoritative location/org: Shodan > ip-api
   const country  = shodan?.country_name ?? (ipInfo as any).country;
   const city     = shodan?.city         ?? (ipInfo as any).city;
   const isp      = shodan?.isp          ?? (ipInfo as any).isp;
   const asn      = shodan?.asn          ?? (ipInfo as any).asn;
   const asnOrg   = shodan?.org          ?? (ipInfo as any).asnOrg;
   const os       = shodan?.os           ?? undefined;
+
+  // Derive hosting type from Shodan tags > ISP/org keywords
+  function deriveHostingType(): string | undefined {
+    if (shodanTags?.includes("cloud"))       return "Cloud Hosting";
+    if (shodanTags?.includes("cdn"))         return "CDN";
+    if (shodanTags?.includes("hosting"))     return "Hosting Provider";
+    if (shodanTags?.includes("government"))  return "Government";
+    if (shodanTags?.includes("education"))   return "Education";
+    const orgLower = (asnOrg ?? isp ?? "").toLowerCase();
+    if (!orgLower) return undefined;
+    if (/amazon|aws/.test(orgLower))          return "Cloud (AWS)";
+    if (/microsoft|azure/.test(orgLower))     return "Cloud (Azure)";
+    if (/google|gcp/.test(orgLower))          return "Cloud (GCP)";
+    if (/cloudflare/.test(orgLower))          return "CDN / Cloudflare";
+    if (/akamai|fastly|cdn/.test(orgLower))   return "CDN";
+    if (/digitalocean|linode|vultr|hetzner|ovh/.test(orgLower)) return "VPS Hosting";
+    if (/hosting|datacenter|data.center|server|coloc/.test(orgLower)) return "Data Center";
+    if (/telecom|telekom|isp|internet/.test(orgLower)) return "ISP Network";
+    return "Network / ISP";
+  }
+  const hostingType = deriveHostingType();
 
   return {
     domain,
@@ -778,6 +799,7 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     country,
     city,
     isp,
+    hostingType,
     os,
     dnsRecords,
     subdomains: enrichedSubdomains.length > 0 ? enrichedSubdomains : subdomains,

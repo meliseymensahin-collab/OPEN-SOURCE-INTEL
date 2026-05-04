@@ -213,12 +213,14 @@ export const CreateScheduleRequestFrequency = {
 export interface CreateScheduleRequest {
   domain: string;
   frequency: CreateScheduleRequestFrequency;
+  email?: string | null;
 }
 
 export interface Schedule {
   id: number;
   domain: string;
   frequency: string;
+  email?: string | null;
   createdAt: string;
   lastRunAt?: string | null;
   nextRunAt: string;

@@ -666,6 +666,9 @@ components:
         frequency:
           type: string
           enum: [daily, weekly]
+        email:
+          type: string
+          nullable: true
       required:
         - domain
         - frequency
@@ -679,6 +682,9 @@ components:
           type: string
         frequency:
           type: string
+        email:
+          type: string
+          nullable: true
         createdAt:
           type: string
         lastRunAt:

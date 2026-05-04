@@ -357,6 +357,7 @@ router.get("/osint/schedules", async (req, res): Promise<void> => {
       id: r.id,
       domain: r.domain,
       frequency: r.frequency,
+      email: r.email ?? null,
       createdAt: r.createdAt.toISOString(),
       lastRunAt: r.lastRunAt?.toISOString() ?? null,
       nextRunAt: r.nextRunAt.toISOString(),
@@ -374,18 +375,19 @@ router.post("/osint/schedules", async (req, res): Promise<void> => {
     res.status(400).json({ error: "validation_error", message: parsed.error.message });
     return;
   }
-  const { domain, frequency } = parsed.data;
+  const { domain, frequency, email } = parsed.data;
   if (!isValidDomain(domain)) {
     res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
     return;
   }
   const nextRunAt = new Date(Date.now() + (frequency === "weekly" ? 7 * 86400_000 : 86400_000));
   try {
-    const [row] = await db.insert(scheduledScansTable).values({ domain, frequency, nextRunAt }).returning();
+    const [row] = await db.insert(scheduledScansTable).values({ domain, frequency, email: email ?? null, nextRunAt }).returning();
     res.status(201).json({
       id: row.id,
       domain: row.domain,
       frequency: row.frequency,
+      email: row.email ?? null,
       createdAt: row.createdAt.toISOString(),
       lastRunAt: null,
       nextRunAt: row.nextRunAt.toISOString(),

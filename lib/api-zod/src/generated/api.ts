@@ -304,6 +304,7 @@ export const ListSchedulesResponse = zod.object({
       id: zod.number(),
       domain: zod.string(),
       frequency: zod.string(),
+      email: zod.string().nullish(),
       createdAt: zod.string(),
       lastRunAt: zod.string().nullish(),
       nextRunAt: zod.string(),
@@ -318,6 +319,7 @@ export const ListSchedulesResponse = zod.object({
 export const CreateScheduleBody = zod.object({
   domain: zod.string(),
   frequency: zod.enum(["daily", "weekly"]),
+  email: zod.string().nullish(),
 });
 
 /**

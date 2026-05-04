@@ -10,6 +10,7 @@ export interface Schedule {
   id: number;
   domain: string;
   frequency: string;
+  email?: string | null;
   createdAt: string;
   lastRunAt?: string | null;
   nextRunAt: string;

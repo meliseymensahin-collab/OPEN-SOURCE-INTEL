@@ -6,6 +6,7 @@ export const scheduledScansTable = pgTable("scheduled_scans", {
   id: serial("id").primaryKey(),
   domain: text("domain").notNull(),
   frequency: text("frequency").notNull().default("daily"),
+  email: text("email"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   lastRunAt: timestamp("last_run_at"),
   nextRunAt: timestamp("next_run_at").notNull(),

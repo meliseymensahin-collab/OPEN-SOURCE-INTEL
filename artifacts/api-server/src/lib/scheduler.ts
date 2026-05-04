@@ -3,13 +3,57 @@ import { desc, eq, lte } from "drizzle-orm";
 import { analyzeDomain } from "./osint";
 import { logger } from "./logger";
 
+async function sendAlertEmail(opts: {
+  to: string;
+  domain: string;
+  scoreDelta: number;
+  addedCves: string[];
+  addedPorts: string[];
+  removedPorts: string[];
+  addedSubs: string[];
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return;
+
+  const { to, domain, scoreDelta, addedCves, addedPorts, removedPorts, addedSubs } = opts;
+
+  const lines: string[] = [`<h2>🔍 OSINT Alert — ${domain}</h2>`];
+  if (scoreDelta !== 0) {
+    const sign = scoreDelta > 0 ? "+" : "";
+    const color = scoreDelta < 0 ? "#ef4444" : "#22c55e";
+    lines.push(`<p>Risk score changed: <strong style="color:${color}">${sign}${scoreDelta}</strong></p>`);
+  }
+  if (addedCves.length)     lines.push(`<p>🐛 New CVEs detected: <strong>${addedCves.join(", ")}</strong></p>`);
+  if (addedPorts.length)    lines.push(`<p>🔓 New open ports: <strong>${addedPorts.join(", ")}</strong></p>`);
+  if (removedPorts.length)  lines.push(`<p>✅ Ports closed: <strong>${removedPorts.join(", ")}</strong></p>`);
+  if (addedSubs.length)     lines.push(`<p>🌐 New subdomains: <strong>${addedSubs.join(", ")}</strong></p>`);
+  lines.push(`<hr/><p style="color:#888;font-size:12px">OSINT Domain Analyzer — automated alert</p>`);
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "OSINT Alerts <alerts@resend.dev>",
+        to,
+        subject: `⚠️ OSINT Alert: ${domain} — changes detected`,
+        html: lines.join("\n"),
+      }),
+    });
+    if (!res.ok) logger.warn({ status: res.status }, "Resend API error");
+    else logger.info({ to, domain }, "Alert email sent");
+  } catch (err) {
+    logger.warn({ err }, "Failed to send alert email");
+  }
+}
+
 async function runDueScans(): Promise<void> {
   const now = new Date();
-  let due: Array<{ id: number; domain: string; frequency: string }> = [];
+  let due: Array<{ id: number; domain: string; frequency: string; email: string | null }> = [];
 
   try {
     due = await db
-      .select({ id: scheduledScansTable.id, domain: scheduledScansTable.domain, frequency: scheduledScansTable.frequency })
+      .select({ id: scheduledScansTable.id, domain: scheduledScansTable.domain, frequency: scheduledScansTable.frequency, email: scheduledScansTable.email })
       .from(scheduledScansTable)
       .where(lte(scheduledScansTable.nextRunAt, now));
   } catch (err) {
@@ -81,6 +125,19 @@ async function runDueScans(): Promise<void> {
           seen: false,
         });
         logger.info({ domain: schedule.domain, scoreDelta, addedCves, addedPorts }, "Scheduler: alert created");
+
+        // Send email if configured
+        if (schedule.email) {
+          await sendAlertEmail({
+            to: schedule.email,
+            domain: schedule.domain,
+            scoreDelta,
+            addedCves,
+            addedPorts,
+            removedPorts,
+            addedSubs,
+          });
+        }
       }
 
       // Update schedule timestamps
