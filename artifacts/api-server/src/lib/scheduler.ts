@@ -34,7 +34,7 @@ async function sendAlertEmail(opts: {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "OSINT Alerts <alerts@resend.dev>",
+        from: "OSINT Alerts <onboarding@resend.dev>",
         to,
         subject: `⚠️ OSINT Alert: ${domain} — changes detected`,
         html: lines.join("\n"),

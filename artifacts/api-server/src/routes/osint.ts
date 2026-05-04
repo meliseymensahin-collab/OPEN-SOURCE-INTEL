@@ -66,7 +66,7 @@ async function sendScanReportEmail(opts: { to: string; report: Awaited<ReturnTyp
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "OSINT Reports <alerts@resend.dev>", to, subject: `🔍 OSINT Report: ${report.domain} — Risk ${level} (${score}/100)`, html }),
+    body: JSON.stringify({ from: "OSINT Reports <onboarding@resend.dev>", to, subject: `🔍 OSINT Report: ${report.domain} — Risk ${level} (${score}/100)`, html }),
   });
   if (!res.ok) throw new Error(`Resend API error: ${res.status}`);
 }
@@ -101,9 +101,10 @@ router.post("/osint/analyze", async (req, res): Promise<void> => {
       req.log.warn({ dbErr }, "Failed to save analysis to history");
     }
 
-    // Send email report if requested
-    if (email) {
-      void sendScanReportEmail({ to: email, report }).catch(err =>
+    // Send email report — use provided email or fall back to NOTIFICATION_EMAIL env var
+    const emailTo = email || process.env.NOTIFICATION_EMAIL;
+    if (emailTo) {
+      void sendScanReportEmail({ to: emailTo, report }).catch(err =>
         req.log.warn({ err }, "Failed to send scan report email")
       );
     }

@@ -693,12 +693,12 @@ export default function Report() {
                 <CardTitle className="text-sm font-mono tracking-widest text-primary">NETWORK GRAPH</CardTitle>
                 <CardDescription className="font-mono text-xs">DNS and Infrastructure topology</CardDescription>
               </CardHeader>
-              <CardContent className="flex-1 p-0 relative min-h-[500px] overflow-hidden bg-background/50 rounded-b-lg flex items-center justify-center border-t border-border">
+              <CardContent className="flex-1 p-0 relative overflow-hidden rounded-b-lg border-t border-border" style={{backgroundColor: 'hsl(330 50% 10%)', minHeight: 500}}>
                 {/* SVG Graph rendering */}
                 {report.graphNodes.length > 0 ? (
                    <GraphVisualizer nodes={report.graphNodes} edges={report.graphEdges} />
                 ) : (
-                  <div className="text-muted-foreground font-mono text-sm">Insufficient data to build network graph</div>
+                  <div className="flex items-center justify-center h-full min-h-[500px] font-mono text-sm" style={{color: 'hsl(330 30% 55%)'}}>Insufficient data to build network graph</div>
                 )}
               </CardContent>
             </Card>
@@ -826,42 +826,47 @@ function GraphVisualizer({ nodes, edges }: { nodes: any[], edges: any[] }) {
     });
   });
 
-  const getNodeColor = (type: string) => {
-    switch(type) {
-      case 'domain': return 'hsl(var(--primary))';
-      case 'subdomain': return 'hsl(var(--primary) / 0.7)';
-      case 'ip': return 'hsl(var(--chart-2))';
-      case 'mx': return 'hsl(var(--chart-3))';
-      case 'ns': return 'hsl(var(--chart-5))';
-      default: return 'hsl(var(--muted-foreground))';
-    }
+  // Fixed colors that work on the dark graph background
+  const NODE_COLORS: Record<string, string> = {
+    domain:    '#e060a0',
+    subdomain: '#c04080',
+    ip:        '#a78bfa',
+    mx:        '#f472b6',
+    ns:        '#c084fc',
+    default:   '#94a3b8',
   };
+  const getNodeColor = (type: string) => NODE_COLORS[type] ?? NODE_COLORS.default;
 
   const layoutNodesArray = Array.from(layoutNodes.values());
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full p-4" preserveAspectRatio="xMidYMid meet">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      width="100%"
+      height="500"
+      preserveAspectRatio="xMidYMid meet"
+      style={{display:'block'}}
+    >
       {/* Edges */}
       {edges.map((edge, i) => {
         const source = layoutNodes.get(edge.source);
         const target = layoutNodes.get(edge.target);
         if (!source || !target) return null;
-        
         return (
           <g key={i}>
-            <line 
-              x1={source.x} y1={source.y} 
-              x2={target.x} y2={target.y} 
-              stroke="hsl(var(--border))" 
-              strokeWidth="1.5" 
-              opacity="0.6"
+            <line
+              x1={source.x} y1={source.y}
+              x2={target.x} y2={target.y}
+              stroke="#4a1a30"
+              strokeWidth="1.5"
+              opacity="0.8"
             />
             {edge.label && (
-              <text 
-                x={(source.x + target.x) / 2} 
-                y={(source.y + target.y) / 2 - 5} 
-                fill="hsl(var(--muted-foreground))" 
-                fontSize="10" 
+              <text
+                x={(source.x + target.x) / 2}
+                y={(source.y + target.y) / 2 - 5}
+                fill="#805060"
+                fontSize="10"
                 fontFamily="monospace"
                 textAnchor="middle"
               >
@@ -871,33 +876,41 @@ function GraphVisualizer({ nodes, edges }: { nodes: any[], edges: any[] }) {
           </g>
         );
       })}
-      
+
       {/* Nodes */}
-      {layoutNodesArray.map((node, i) => (
-        <g key={i} className="hover:opacity-80 transition-opacity cursor-pointer group">
-          <circle 
-            cx={node.x} cy={node.y} 
-            r={node.type === 'domain' ? 24 : node.type === 'subdomain' ? 16 : 12} 
-            fill="hsl(var(--background))"
-            stroke={getNodeColor(node.type)}
-            strokeWidth="3"
-            className="group-hover:stroke-white transition-colors"
-          />
-          <text 
-            x={node.x} y={node.y + (node.type === 'domain' ? 36 : 24)} 
-            fill="hsl(var(--foreground))" 
-            fontSize="10" 
-            fontFamily="monospace"
-            textAnchor="middle"
-            className="pointer-events-none drop-shadow-md"
-          >
-            {node.label}
-          </text>
-          {node.type === 'domain' && (
-            <Globe x={node.x - 10} y={node.y - 10} width="20" height="20" color={getNodeColor(node.type)} />
-          )}
-        </g>
-      ))}
+      {layoutNodesArray.map((node, i) => {
+        const color = getNodeColor(node.type);
+        const r = node.type === 'domain' ? 24 : node.type === 'subdomain' ? 16 : 12;
+        return (
+          <g key={i} style={{cursor:'pointer', opacity:1}}>
+            {/* Glow */}
+            <circle cx={node.x} cy={node.y} r={r + 6} fill={color} opacity="0.15" />
+            {/* Circle */}
+            <circle
+              cx={node.x} cy={node.y}
+              r={r}
+              fill="#1a0814"
+              stroke={color}
+              strokeWidth="2.5"
+            />
+            {/* Label */}
+            <text
+              x={node.x}
+              y={node.y + r + 14}
+              fill="#f0c0d8"
+              fontSize="10"
+              fontFamily="monospace"
+              textAnchor="middle"
+            >
+              {node.label}
+            </text>
+            {/* Type badge dot for domain */}
+            {node.type === 'domain' && (
+              <circle cx={node.x} cy={node.y} r={6} fill={color} opacity="0.9" />
+            )}
+          </g>
+        );
+      })}
     </svg>
   );
 }
