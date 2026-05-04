@@ -156,7 +156,7 @@ export default function Home() {
                           <span className={`text-xs px-2 py-1 rounded font-bold uppercase ${
                             item.riskLevel === 'critical' ? 'bg-destructive/20 text-destructive' :
                             item.riskLevel === 'high'     ? 'bg-destructive/20 text-destructive' :
-                            item.riskLevel === 'medium'   ? 'bg-amber-500/20 text-amber-500' :
+                            item.riskLevel === 'medium'   ? 'bg-amber-700/20 text-amber-700' :
                             'bg-green-500/20 text-green-500'
                           }`}>
                             {item.riskLevel}

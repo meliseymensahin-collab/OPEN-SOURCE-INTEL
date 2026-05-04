@@ -27,7 +27,7 @@ function getRiskColor(level: string) {
   switch (level) {
     case "critical": return "text-destructive";
     case "high":     return "text-orange-500";
-    case "medium":   return "text-amber-500";
+    case "medium":   return "text-amber-700";
     case "low":      return "text-green-500";
     default:         return "text-muted-foreground";
   }

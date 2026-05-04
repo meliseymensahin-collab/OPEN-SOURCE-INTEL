@@ -141,7 +141,7 @@ export default function Report() {
     switch (level) {
       case 'critical': return 'text-destructive bg-destructive/20 border-destructive/50';
       case 'high': return 'text-orange-500 bg-orange-500/20 border-orange-500/50';
-      case 'medium': return 'text-amber-500 bg-amber-500/20 border-amber-500/50';
+      case 'medium': return 'text-amber-700 bg-amber-700/20 border-amber-700/50';
       case 'low': return 'text-green-500 bg-green-500/20 border-green-500/50';
       default: return 'text-muted-foreground bg-muted border-border';
     }
@@ -151,7 +151,7 @@ export default function Report() {
     switch (status) {
       case 'pass': return <CheckCircle className="w-5 h-5 text-green-500" />;
       case 'fail': return <XCircle className="w-5 h-5 text-destructive" />;
-      case 'warning': return <AlertTriangle className="w-5 h-5 text-amber-500" />;
+      case 'warning': return <AlertTriangle className="w-5 h-5 text-amber-700" />;
       default: return <Shield className="w-5 h-5 text-muted-foreground" />;
     }
   };
@@ -225,7 +225,7 @@ export default function Report() {
               <div className="text-3xl font-bold font-mono leading-none">
                 <span className={
                   report.riskScore.overall > 80 ? 'text-green-500' :
-                  report.riskScore.overall > 60 ? 'text-amber-500' : 'text-destructive'
+                  report.riskScore.overall > 60 ? 'text-amber-700' : 'text-destructive'
                 }>{report.riskScore.overall}</span>
                 <span className="text-muted-foreground text-xl">/100</span>
               </div>
@@ -911,7 +911,7 @@ function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () 
     switch (severity?.toUpperCase()) {
       case "CRITICAL": return "text-destructive bg-destructive/20 border-destructive/50";
       case "HIGH": return "text-orange-500 bg-orange-500/20 border-orange-500/50";
-      case "MEDIUM": return "text-amber-500 bg-amber-500/20 border-amber-500/50";
+      case "MEDIUM": return "text-amber-700 bg-amber-700/20 border-amber-700/50";
       case "LOW": return "text-green-500 bg-green-500/20 border-green-500/50";
       default: return "text-muted-foreground bg-muted border-border";
     }
@@ -921,7 +921,7 @@ function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () 
     if (!score) return "bg-muted";
     if (score >= 9) return "bg-destructive";
     if (score >= 7) return "bg-orange-500";
-    if (score >= 4) return "bg-amber-500";
+    if (score >= 4) return "bg-amber-700";
     return "bg-green-500";
   };
 
@@ -973,7 +973,7 @@ function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () 
                       CVSS {data.cvssVersion} Score
                     </div>
                     <div className="text-4xl font-bold font-mono">
-                      <span className={data.cvssScore >= 9 ? 'text-destructive' : data.cvssScore >= 7 ? 'text-orange-500' : data.cvssScore >= 4 ? 'text-amber-500' : 'text-green-500'}>
+                      <span className={data.cvssScore >= 9 ? 'text-destructive' : data.cvssScore >= 7 ? 'text-orange-500' : data.cvssScore >= 4 ? 'text-amber-700' : 'text-green-500'}>
                         {data.cvssScore.toFixed(1)}
                       </span>
                       <span className="text-muted-foreground text-xl">/10</span>
