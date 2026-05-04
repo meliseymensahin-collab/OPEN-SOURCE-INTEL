@@ -937,27 +937,22 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     ipAddress ? getIpInfo(ipAddress)   : Promise.resolve({}),
   ]);
 
-  // Enrich subdomains with IPs — filter out stale entries that don't resolve
+  // Enrich subdomains with IPs — filter out any that don't resolve in DNS (stale data)
   const enrichedSubdomains = (await Promise.all(
     subdomains.slice(0, 30).map(async (sub) => {
       try {
         const ips = await dns.resolve4(sub.name);
         return { ...sub, ip: ips[0] };
       } catch {
-        // Try IPv6
         try {
           await dns.resolve6(sub.name);
-          return sub; // resolves but no A record
+          return sub; // IPv6 only, no A record
         } catch {
-          // Try CNAME — keeps alive CNAMEs that point elsewhere
           try {
             await dns.resolveCname(sub.name);
-            return sub;
+            return sub; // CNAME pointing elsewhere
           } catch {
-            // Only keep if found via bruteforce/httpcrawl (DNS-verified at discovery time)
-            // Passive DNS sources (rapiddns, anubis etc.) may have stale entries
-            if (sub.source === "bruteforce" || sub.source === "httpcrawl") return sub;
-            return null; // stale passive DNS entry — drop it
+            return null; // doesn't resolve at all — drop regardless of source
           }
         }
       }
