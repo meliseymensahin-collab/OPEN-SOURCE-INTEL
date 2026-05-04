@@ -568,7 +568,7 @@ const COMMON_SUBDOMAINS = [
   "conference","monitor","nagios","grafana","kibana","elastic","jenkins","ci","deploy","status",
   "health","ping","api2","v1","v2","old","new","staging2","uat","qa","prod","production",
   // Turkish municipality / government specific
-  "e","etahsilat","tahsilat","ebelediye","edevlet","eodeme","odeme","basvuru","hizmet",
+  "e","etahsilat","tahsilat","edevlet","eodeme","odeme","basvuru","hizmet","keos","webtapu",
   "ilan","ihale","evrak","belge","bilgi","duyuru","meclis","muhtarlik","nufus","izin",
   "ruhsat","imar","kentrehberi","bimer","cbs","gis","harita","kent","smart","akilli",
   "earsiv","arsiv","belgesorgu","vezneler","online","destek","halk","talep","sozlesme",
