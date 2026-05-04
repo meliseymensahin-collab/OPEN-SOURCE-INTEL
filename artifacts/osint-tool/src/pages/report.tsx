@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { 
   Shield, AlertTriangle, CheckCircle, XCircle, Download, 
   Globe, Server, Database, Lock, Mail, Activity, 
-  ChevronRight, Network, ArrowLeft
+  ChevronRight, Network, ArrowLeft, Cpu, Bug, Tag
 } from "lucide-react";
 import { 
   useAnalyzeDomain, 
@@ -25,7 +25,8 @@ const SCAN_STEPS = [
   "Resolving DNS records...",
   "Checking autonomous system information...",
   "Analyzing SSL certificate chain...",
-  "Scanning common open ports...",
+  "Querying Shodan for open ports & banners...",
+  "Checking CVE vulnerability database...",
   "Fingerprinting technologies...",
   "Searching OSINT sources for exposed emails...",
   "Calculating risk score...",
@@ -176,6 +177,16 @@ export default function Report() {
               <Activity className="w-4 h-4 mr-2" />
               Analyzed: {new Date(report.analyzedAt).toLocaleString()}
             </p>
+            {report.shodanTags && report.shodanTags.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <Tag className="w-3 h-3 text-muted-foreground" />
+                {report.shodanTags.map((tag, i) => (
+                  <Badge key={i} variant="secondary" className="font-mono text-[10px] uppercase tracking-wider bg-primary/10 text-primary border border-primary/30">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            )}
           </div>
           
           <div className="flex items-center gap-4 bg-card border border-border p-4 rounded-lg">
@@ -243,6 +254,15 @@ export default function Report() {
                   <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Exposed Emails</div>
                 </CardContent>
               </Card>
+              {report.vulns && report.vulns.length > 0 && (
+                <Card className="bg-destructive/10 border-destructive/30" data-card>
+                  <CardContent className="p-6">
+                    <Bug className="w-5 h-5 text-destructive mb-2" />
+                    <div className="text-2xl font-bold font-mono text-destructive">{report.vulns.length}</div>
+                    <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">CVEs Found</div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -259,6 +279,12 @@ export default function Report() {
                     <span className="text-muted-foreground font-mono text-sm">IP Address</span>
                     <span className="col-span-2 font-mono text-sm">{report.ipAddress || 'Unknown'}</span>
                   </div>
+                  {report.os && (
+                    <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                      <span className="text-muted-foreground font-mono text-sm flex items-center gap-1"><Cpu className="w-3 h-3" />OS</span>
+                      <span className="col-span-2 font-mono text-sm text-primary">{report.os}</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
                     <span className="text-muted-foreground font-mono text-sm">Location</span>
                     <span className="col-span-2 font-mono text-sm">{report.city ? `${report.city}, ` : ''}{report.country || 'Unknown'}</span>
@@ -506,6 +532,7 @@ export default function Report() {
                           <TableRow>
                             <TableHead className="font-mono font-bold w-20">Port</TableHead>
                             <TableHead className="font-mono font-bold">Service</TableHead>
+                            <TableHead className="font-mono font-bold">Product / Banner</TableHead>
                             <TableHead className="font-mono font-bold text-right">Risk</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -514,6 +541,17 @@ export default function Report() {
                             <TableRow key={i} className="hover:bg-muted/30">
                               <TableCell className="font-mono font-medium">{port.port}</TableCell>
                               <TableCell className="font-mono text-muted-foreground uppercase">{port.service}</TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground max-w-[200px]">
+                                {port.product ? (
+                                  <span className="text-foreground/80">
+                                    {port.product}{port.version ? ` ${port.version}` : ''}
+                                  </span>
+                                ) : port.banner ? (
+                                  <span className="truncate block" title={port.banner}>{port.banner.slice(0, 60)}{port.banner.length > 60 ? '…' : ''}</span>
+                                ) : (
+                                  <span className="opacity-40">—</span>
+                                )}
+                              </TableCell>
                               <TableCell className="text-right">
                                 <Badge variant="outline" className={`uppercase text-[10px] ${getRiskColor(port.risk)}`}>
                                   {port.risk}
@@ -526,7 +564,7 @@ export default function Report() {
                     </div>
                   ) : (
                     <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
-                      No common open ports detected.
+                      No open ports detected via Shodan.
                     </div>
                   )}
                 </CardContent>
@@ -580,6 +618,36 @@ export default function Report() {
                     )}
                   </CardContent>
                 </Card>
+
+                {report.vulns && report.vulns.length > 0 && (
+                  <Card className="border-destructive/40 bg-destructive/5" data-card>
+                    <CardHeader>
+                      <CardTitle className="text-sm font-mono tracking-widest text-destructive flex items-center">
+                        <Bug className="w-4 h-4 mr-2" />
+                        CVE VULNERABILITIES
+                      </CardTitle>
+                      <CardDescription className="font-mono text-xs text-muted-foreground">
+                        Known vulnerabilities detected by Shodan on this host
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {report.vulns.map((cve, i) => (
+                          <a
+                            key={i}
+                            href={`https://nvd.nist.gov/vuln/detail/${cve}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between p-3 border border-destructive/30 rounded bg-destructive/5 hover:bg-destructive/10 transition-colors group"
+                          >
+                            <span className="font-mono text-sm font-bold text-destructive group-hover:underline">{cve}</span>
+                            <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-destructive transition-colors" />
+                          </a>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             </div>
           </TabsContent>

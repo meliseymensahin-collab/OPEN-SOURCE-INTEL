@@ -84,11 +84,15 @@ export const AnalyzeDomainResponse = zod.object({
     }),
   }),
   emailAddresses: zod.array(zod.string()),
+  os: zod.string().optional(),
   openPorts: zod.array(
     zod.object({
       port: zod.number(),
       service: zod.string(),
       risk: zod.enum(["low", "medium", "high", "critical"]),
+      banner: zod.string().optional(),
+      product: zod.string().optional(),
+      version: zod.string().optional(),
     }),
   ),
   sharedHosting: zod.array(zod.string()),
@@ -107,6 +111,8 @@ export const AnalyzeDomainResponse = zod.object({
       label: zod.string().optional(),
     }),
   ),
+  vulns: zod.array(zod.string()).optional(),
+  shodanTags: zod.array(zod.string()).optional(),
 });
 
 /**

@@ -32,8 +32,11 @@ export interface DomainReport {
   securityChecks: SecurityCheck[];
   riskScore: RiskScore;
   emailAddresses: string[];
+  os?: string;
   openPorts: DomainReportOpenPortsItem[];
   sharedHosting: string[];
   graphNodes: GraphNode[];
   graphEdges: GraphEdge[];
+  vulns?: string[];
+  shodanTags?: string[];
 }

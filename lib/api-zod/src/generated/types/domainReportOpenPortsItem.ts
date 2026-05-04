@@ -11,4 +11,7 @@ export type DomainReportOpenPortsItem = {
   port: number;
   service: string;
   risk: DomainReportOpenPortsItemRisk;
+  banner?: string;
+  product?: string;
+  version?: string;
 };

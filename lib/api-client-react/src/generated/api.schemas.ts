@@ -134,6 +134,9 @@ export type DomainReportOpenPortsItem = {
   port: number;
   service: string;
   risk: DomainReportOpenPortsItemRisk;
+  banner?: string;
+  product?: string;
+  version?: string;
 };
 
 export interface DomainReport {
@@ -153,10 +156,13 @@ export interface DomainReport {
   securityChecks: SecurityCheck[];
   riskScore: RiskScore;
   emailAddresses: string[];
+  os?: string;
   openPorts: DomainReportOpenPortsItem[];
   sharedHosting: string[];
   graphNodes: GraphNode[];
   graphEdges: GraphEdge[];
+  vulns?: string[];
+  shodanTags?: string[];
 }
 
 export interface SubdomainsResponse {

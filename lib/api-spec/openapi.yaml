@@ -343,6 +343,8 @@ components:
           type: array
           items:
             type: string
+        os:
+          type: string
         openPorts:
           type: array
           items:
@@ -355,6 +357,12 @@ components:
               risk:
                 type: string
                 enum: [low, medium, high, critical]
+              banner:
+                type: string
+              product:
+                type: string
+              version:
+                type: string
             required:
               - port
               - service
@@ -371,6 +379,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GraphEdge"
+        vulns:
+          type: array
+          items:
+            type: string
+        shodanTags:
+          type: array
+          items:
+            type: string
       required:
         - domain
         - analyzedAt
