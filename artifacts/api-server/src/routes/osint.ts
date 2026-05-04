@@ -11,6 +11,7 @@ import {
   GetIpInfoBody,
   GetIpInfoResponse,
   GetAnalysisHistoryResponse,
+  GetCveDetailResponse,
 } from "@workspace/api-zod";
 import { analyzeDomain } from "../lib/osint";
 import dns from "node:dns/promises";
@@ -202,6 +203,90 @@ router.post("/osint/ip-info", async (req, res): Promise<void> => {
   } catch (err) {
     req.log.error({ err, domain }, "IP info lookup failed");
     res.status(500).json({ error: "lookup_failed", message: "Failed to retrieve IP info." });
+  }
+});
+
+router.get("/osint/cve/:cveId", async (req, res): Promise<void> => {
+  const { cveId } = req.params;
+  if (!cveId || !/^CVE-\d{4}-\d+$/i.test(cveId)) {
+    res.status(400).json({ error: "invalid_cve_id", message: "Invalid CVE ID format." });
+    return;
+  }
+
+  try {
+    const nvdRes = await fetch(
+      `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${encodeURIComponent(cveId.toUpperCase())}`,
+      { signal: AbortSignal.timeout(10000) }
+    );
+
+    if (!nvdRes.ok) {
+      res.status(502).json({ error: "nvd_error", message: "NVD API returned an error." });
+      return;
+    }
+
+    const data = await nvdRes.json() as {
+      totalResults?: number;
+      vulnerabilities?: Array<{
+        cve: {
+          id: string;
+          published?: string;
+          lastModified?: string;
+          descriptions?: Array<{ lang: string; value: string }>;
+          references?: Array<{ url: string }>;
+          metrics?: {
+            cvssMetricV31?: Array<{ cvssData: { baseScore: number; baseSeverity: string } }>;
+            cvssMetricV30?: Array<{ cvssData: { baseScore: number; baseSeverity: string } }>;
+            cvssMetricV2?: Array<{ cvssData: { baseScore: number }; baseSeverity?: string }>;
+          };
+        };
+      }>;
+    };
+
+    if (!data.totalResults || !data.vulnerabilities?.length) {
+      res.status(404).json({ error: "not_found", message: `CVE ${cveId} not found in NVD.` });
+      return;
+    }
+
+    const cve = data.vulnerabilities[0].cve;
+    const enDesc = cve.descriptions?.find(d => d.lang === "en")?.value ?? "No description available.";
+
+    let cvssScore: number | undefined;
+    let cvssVersion: string | undefined;
+    let severity: string | undefined;
+
+    const v31 = cve.metrics?.cvssMetricV31?.[0];
+    const v30 = cve.metrics?.cvssMetricV30?.[0];
+    const v2 = cve.metrics?.cvssMetricV2?.[0];
+
+    if (v31) {
+      cvssScore = v31.cvssData.baseScore;
+      cvssVersion = "3.1";
+      severity = v31.cvssData.baseSeverity;
+    } else if (v30) {
+      cvssScore = v30.cvssData.baseScore;
+      cvssVersion = "3.0";
+      severity = v30.cvssData.baseSeverity;
+    } else if (v2) {
+      cvssScore = v2.cvssData.baseScore;
+      cvssVersion = "2.0";
+      severity = v2.baseSeverity;
+    }
+
+    const refs = (cve.references ?? []).slice(0, 10).map(r => r.url);
+
+    res.json(GetCveDetailResponse.parse({
+      id: cve.id,
+      description: enDesc,
+      cvssScore,
+      cvssVersion,
+      severity,
+      publishedDate: cve.published,
+      lastModifiedDate: cve.lastModified,
+      references: refs,
+    }));
+  } catch (err) {
+    req.log.error({ err, cveId }, "CVE lookup failed");
+    res.status(500).json({ error: "lookup_failed", message: "Failed to retrieve CVE details." });
   }
 });
 

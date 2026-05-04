@@ -129,6 +129,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/HistoryResponse"
 
+  /osint/cve/{cveId}:
+    get:
+      operationId: getCveDetail
+      tags: [osint]
+      summary: Get CVE detail from NVD
+      parameters:
+        - name: cveId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: CVE details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CveDetail"
+        "404":
+          description: CVE not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Lookup failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -492,3 +523,28 @@ components:
       required:
         - items
         - total
+
+    CveDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        description:
+          type: string
+        cvssScore:
+          type: number
+        cvssVersion:
+          type: string
+        severity:
+          type: string
+        publishedDate:
+          type: string
+        lastModifiedDate:
+          type: string
+        references:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - description

@@ -201,3 +201,14 @@ export interface HistoryResponse {
   items: HistoryItem[];
   total: number;
 }
+
+export interface CveDetail {
+  id: string;
+  description: string;
+  cvssScore?: number;
+  cvssVersion?: string;
+  severity?: string;
+  publishedDate?: string;
+  lastModifiedDate?: string;
+  references?: string[];
+}

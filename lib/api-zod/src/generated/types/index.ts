@@ -7,6 +7,7 @@
  */
 
 export * from "./analyzeRequest";
+export * from "./cveDetail";
 export * from "./dnsRecord";
 export * from "./dnsResponse";
 export * from "./domainReport";

@@ -18,6 +18,7 @@ import type {
 
 import type {
   AnalyzeRequest,
+  CveDetail,
   DnsResponse,
   DomainReport,
   ErrorResponse,
@@ -524,6 +525,93 @@ export function useGetAnalysisHistory<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAnalysisHistoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get CVE detail from NVD
+ */
+export const getGetCveDetailUrl = (cveId: string) => {
+  return `/api/osint/cve/${cveId}`;
+};
+
+export const getCveDetail = async (
+  cveId: string,
+  options?: RequestInit,
+): Promise<CveDetail> => {
+  return customFetch<CveDetail>(getGetCveDetailUrl(cveId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCveDetailQueryKey = (cveId: string) => {
+  return [`/api/osint/cve/${cveId}`] as const;
+};
+
+export const getGetCveDetailQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCveDetail>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  cveId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCveDetail>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCveDetailQueryKey(cveId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCveDetail>>> = ({
+    signal,
+  }) => getCveDetail(cveId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!cveId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCveDetail>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCveDetailQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCveDetail>>
+>;
+export type GetCveDetailQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get CVE detail from NVD
+ */
+
+export function useGetCveDetail<
+  TData = Awaited<ReturnType<typeof getCveDetail>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  cveId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCveDetail>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCveDetailQueryOptions(cveId, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

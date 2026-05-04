@@ -195,3 +195,21 @@ export const GetAnalysisHistoryResponse = zod.object({
   ),
   total: zod.number(),
 });
+
+/**
+ * @summary Get CVE detail from NVD
+ */
+export const GetCveDetailParams = zod.object({
+  cveId: zod.coerce.string(),
+});
+
+export const GetCveDetailResponse = zod.object({
+  id: zod.string(),
+  description: zod.string(),
+  cvssScore: zod.number().optional(),
+  cvssVersion: zod.string().optional(),
+  severity: zod.string().optional(),
+  publishedDate: zod.string().optional(),
+  lastModifiedDate: zod.string().optional(),
+  references: zod.array(zod.string()).optional(),
+});

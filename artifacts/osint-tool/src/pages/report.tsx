@@ -3,11 +3,14 @@ import { useRoute, useLocation } from "wouter";
 import { 
   Shield, AlertTriangle, CheckCircle, XCircle, Download, 
   Globe, Server, Database, Lock, Mail, Activity, 
-  ChevronRight, Network, ArrowLeft, Cpu, Bug, Tag
+  ChevronRight, Network, ArrowLeft, Cpu, Bug, Tag,
+  ExternalLink, Terminal, AlertOctagon, Info
 } from "lucide-react";
 import { 
-  useAnalyzeDomain, 
+  useAnalyzeDomain,
+  useGetCveDetail,
   DomainReport,
+  DomainReportOpenPortsItem,
   SecurityCheckStatus,
   RiskScoreLevel,
   DomainReportOpenPortsItemRisk
@@ -18,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const SCAN_STEPS = [
   "Initializing analysis engine...",
@@ -40,6 +45,8 @@ export default function Report() {
   
   const [report, setReport] = useState<DomainReport | null>(null);
   const [scanStep, setScanStep] = useState(0);
+  const [selectedPort, setSelectedPort] = useState<DomainReportOpenPortsItem | null>(null);
+  const [selectedCve, setSelectedCve] = useState<string | null>(null);
   const analyzeDomain = useAnalyzeDomain();
   
   const hasFired = useRef(false);
@@ -538,7 +545,11 @@ export default function Report() {
                         </TableHeader>
                         <TableBody>
                           {report.openPorts.map((port, i) => (
-                            <TableRow key={i} className="hover:bg-muted/30">
+                            <TableRow
+                              key={i}
+                              className="hover:bg-muted/30 cursor-pointer"
+                              onClick={() => setSelectedPort(port)}
+                            >
                               <TableCell className="font-mono font-medium">{port.port}</TableCell>
                               <TableCell className="font-mono text-muted-foreground uppercase">{port.service}</TableCell>
                               <TableCell className="font-mono text-xs text-muted-foreground max-w-[200px]">
@@ -633,16 +644,17 @@ export default function Report() {
                     <CardContent>
                       <div className="space-y-2">
                         {report.vulns.map((cve, i) => (
-                          <a
+                          <button
                             key={i}
-                            href={`https://nvd.nist.gov/vuln/detail/${cve}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center justify-between p-3 border border-destructive/30 rounded bg-destructive/5 hover:bg-destructive/10 transition-colors group"
+                            onClick={() => setSelectedCve(cve)}
+                            className="w-full flex items-center justify-between p-3 border border-destructive/30 rounded bg-destructive/5 hover:bg-destructive/10 transition-colors group text-left"
                           >
-                            <span className="font-mono text-sm font-bold text-destructive group-hover:underline">{cve}</span>
-                            <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-destructive transition-colors" />
-                          </a>
+                            <div className="flex items-center gap-2">
+                              <AlertOctagon className="w-4 h-4 text-destructive shrink-0" />
+                              <span className="font-mono text-sm font-bold text-destructive">{cve}</span>
+                            </div>
+                            <span className="text-xs font-mono text-muted-foreground group-hover:text-foreground transition-colors">View details →</span>
+                          </button>
                         ))}
                       </div>
                     </CardContent>
@@ -671,6 +683,64 @@ export default function Report() {
 
         </Tabs>
       </div>
+
+      {/* Port Detail Sheet */}
+      <Sheet open={!!selectedPort} onOpenChange={(open) => { if (!open) setSelectedPort(null); }}>
+        <SheetContent side="right" className="w-full sm:max-w-lg bg-card border-border overflow-y-auto">
+          <SheetHeader className="mb-6">
+            <SheetTitle className="font-mono text-primary flex items-center gap-2">
+              <Terminal className="w-5 h-5" />
+              PORT {selectedPort?.port} — {selectedPort?.service?.toUpperCase()}
+            </SheetTitle>
+            <SheetDescription className="font-mono text-xs">
+              Shodan banner grab result
+            </SheetDescription>
+          </SheetHeader>
+
+          {selectedPort && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 rounded-md border border-border bg-background/50 space-y-1">
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Port</div>
+                  <div className="text-2xl font-bold font-mono text-primary">{selectedPort.port}</div>
+                </div>
+                <div className="p-4 rounded-md border border-border bg-background/50 space-y-1">
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Risk</div>
+                  <Badge variant="outline" className={`uppercase font-bold text-sm px-3 py-1 mt-1 ${getRiskColor(selectedPort.risk)}`}>
+                    {selectedPort.risk}
+                  </Badge>
+                </div>
+              </div>
+
+              {(selectedPort.product || selectedPort.version) && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Software</h4>
+                  <div className="p-3 rounded border border-border bg-background/50 font-mono text-sm">
+                    <span className="text-foreground font-semibold">{selectedPort.product}</span>
+                    {selectedPort.version && <span className="text-muted-foreground ml-2">v{selectedPort.version}</span>}
+                  </div>
+                </div>
+              )}
+
+              {selectedPort.banner ? (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Raw Banner</h4>
+                  <pre className="p-4 rounded border border-border bg-black/60 text-green-400 font-mono text-xs overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">
+                    {selectedPort.banner}
+                  </pre>
+                </div>
+              ) : (
+                <div className="p-6 border border-dashed border-border rounded text-center font-mono text-sm text-muted-foreground">
+                  No banner captured for this port.
+                </div>
+              )}
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* CVE Detail Sheet */}
+      <CveDetailSheet cveId={selectedCve} onClose={() => setSelectedCve(null)} />
     </div>
   );
 }
@@ -806,5 +876,161 @@ function GraphVisualizer({ nodes, edges }: { nodes: any[], edges: any[] }) {
         </g>
       ))}
     </svg>
+  );
+}
+
+function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () => void }) {
+  const { data, isLoading, isError } = useGetCveDetail(cveId ?? "", {
+    query: { enabled: !!cveId },
+  });
+
+  const getSeverityColor = (severity?: string) => {
+    switch (severity?.toUpperCase()) {
+      case "CRITICAL": return "text-destructive bg-destructive/20 border-destructive/50";
+      case "HIGH": return "text-orange-500 bg-orange-500/20 border-orange-500/50";
+      case "MEDIUM": return "text-amber-500 bg-amber-500/20 border-amber-500/50";
+      case "LOW": return "text-green-500 bg-green-500/20 border-green-500/50";
+      default: return "text-muted-foreground bg-muted border-border";
+    }
+  };
+
+  const getCvssBarColor = (score?: number) => {
+    if (!score) return "bg-muted";
+    if (score >= 9) return "bg-destructive";
+    if (score >= 7) return "bg-orange-500";
+    if (score >= 4) return "bg-amber-500";
+    return "bg-green-500";
+  };
+
+  return (
+    <Sheet open={!!cveId} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent side="right" className="w-full sm:max-w-lg bg-card border-border overflow-y-auto">
+        <SheetHeader className="mb-6">
+          <SheetTitle className="font-mono text-destructive flex items-center gap-2">
+            <Bug className="w-5 h-5" />
+            {cveId}
+          </SheetTitle>
+          <SheetDescription className="font-mono text-xs">
+            Live data from NIST National Vulnerability Database
+          </SheetDescription>
+        </SheetHeader>
+
+        {isLoading && (
+          <div className="space-y-4">
+            <Skeleton className="h-20 w-full rounded-md" />
+            <Skeleton className="h-32 w-full rounded-md" />
+            <Skeleton className="h-16 w-full rounded-md" />
+            <Skeleton className="h-16 w-full rounded-md" />
+          </div>
+        )}
+
+        {isError && (
+          <div className="p-6 border border-dashed border-destructive/30 rounded text-center space-y-2">
+            <AlertOctagon className="w-8 h-8 text-destructive mx-auto" />
+            <p className="font-mono text-sm text-muted-foreground">Failed to load CVE details from NVD.</p>
+            <a
+              href={`https://nvd.nist.gov/vuln/detail/${cveId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-mono text-primary hover:underline"
+            >
+              View on NVD directly <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
+
+        {data && (
+          <div className="space-y-6">
+            {/* CVSS Score */}
+            {data.cvssScore !== undefined && (
+              <div className="p-4 rounded-md border border-border bg-background/50 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-1">
+                      CVSS {data.cvssVersion} Score
+                    </div>
+                    <div className="text-4xl font-bold font-mono">
+                      <span className={data.cvssScore >= 9 ? 'text-destructive' : data.cvssScore >= 7 ? 'text-orange-500' : data.cvssScore >= 4 ? 'text-amber-500' : 'text-green-500'}>
+                        {data.cvssScore.toFixed(1)}
+                      </span>
+                      <span className="text-muted-foreground text-xl">/10</span>
+                    </div>
+                  </div>
+                  {data.severity && (
+                    <Badge variant="outline" className={`uppercase font-bold text-sm px-4 py-2 ${getSeverityColor(data.severity)}`}>
+                      {data.severity}
+                    </Badge>
+                  )}
+                </div>
+                <div className="w-full h-2 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${getCvssBarColor(data.cvssScore)}`}
+                    style={{ width: `${(data.cvssScore / 10) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Description */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground flex items-center gap-1">
+                <Info className="w-3 h-3" /> Description
+              </h4>
+              <p className="text-sm font-mono text-foreground/80 leading-relaxed p-3 bg-background/50 border border-border rounded">
+                {data.description}
+              </p>
+            </div>
+
+            {/* Dates */}
+            <div className="grid grid-cols-2 gap-3">
+              {data.publishedDate && (
+                <div className="p-3 rounded border border-border bg-background/50">
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-1">Published</div>
+                  <div className="font-mono text-sm">{new Date(data.publishedDate).toLocaleDateString()}</div>
+                </div>
+              )}
+              {data.lastModifiedDate && (
+                <div className="p-3 rounded border border-border bg-background/50">
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-1">Last Modified</div>
+                  <div className="font-mono text-sm">{new Date(data.lastModifiedDate).toLocaleDateString()}</div>
+                </div>
+              )}
+            </div>
+
+            {/* References */}
+            {data.references && data.references.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground">References</h4>
+                <div className="space-y-1">
+                  {data.references.map((ref, i) => (
+                    <a
+                      key={i}
+                      href={ref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 p-2 rounded border border-border/50 bg-background/30 hover:bg-muted/30 transition-colors group text-xs font-mono text-muted-foreground hover:text-foreground truncate"
+                    >
+                      <ExternalLink className="w-3 h-3 shrink-0 group-hover:text-primary transition-colors" />
+                      <span className="truncate">{ref}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* NVD link */}
+            <a
+              href={`https://nvd.nist.gov/vuln/detail/${cveId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full p-3 rounded border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors font-mono text-sm text-primary"
+            >
+              <ExternalLink className="w-4 h-4" />
+              View full entry on NVD
+            </a>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
