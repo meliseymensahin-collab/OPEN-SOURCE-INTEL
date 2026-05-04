@@ -773,9 +773,9 @@ async function getIpInfo(ip: string): Promise<{
   return {};
 }
 
-async function getSslInfo(domain: string): Promise<SslInfo | undefined> {
+async function getSslInfoFromHost(host: string): Promise<SslInfo | undefined> {
   return new Promise((resolve) => {
-    const req = https.request({ host: domain, port: 443, method: "HEAD", rejectUnauthorized: false }, (res) => {
+    const req = https.request({ host, port: 443, method: "HEAD", rejectUnauthorized: false, servername: host }, (res) => {
       const cert = (res.socket as any).getPeerCertificate?.();
       if (!cert || !cert.valid_from) { resolve(undefined); return; }
       try {
@@ -786,9 +786,21 @@ async function getSslInfo(domain: string): Promise<SslInfo | undefined> {
       } catch { resolve(undefined); }
     });
     req.on("error", () => resolve(undefined));
-    req.setTimeout(6000, () => { req.destroy(); resolve(undefined); });
+    req.setTimeout(10000, () => { req.destroy(); resolve(undefined); });
     req.end();
   });
+}
+
+async function getSslInfo(domain: string): Promise<SslInfo | undefined> {
+  // Try bare domain first, then www. prefix as fallback, with up to 2 attempts each
+  const targets = [domain, `www.${domain}`];
+  for (const target of targets) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await getSslInfoFromHost(target);
+      if (result) return result;
+    }
+  }
+  return undefined;
 }
 
 function detectTechnologies(domain: string, records: DnsRecord[], ssl: SslInfo | undefined): TechInfo[] {
@@ -925,13 +937,32 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     ipAddress ? getIpInfo(ipAddress)   : Promise.resolve({}),
   ]);
 
-  // Enrich subdomains with IPs
-  const enrichedSubdomains = await Promise.all(
-    subdomains.slice(0, 15).map(async (sub) => {
-      try { const ips = await dns.resolve4(sub.name); return { ...sub, ip: ips[0] }; }
-      catch { return sub; }
+  // Enrich subdomains with IPs — filter out stale entries that don't resolve
+  const enrichedSubdomains = (await Promise.all(
+    subdomains.slice(0, 30).map(async (sub) => {
+      try {
+        const ips = await dns.resolve4(sub.name);
+        return { ...sub, ip: ips[0] };
+      } catch {
+        // Try IPv6
+        try {
+          await dns.resolve6(sub.name);
+          return sub; // resolves but no A record
+        } catch {
+          // Try CNAME — keeps alive CNAMEs that point elsewhere
+          try {
+            await dns.resolveCname(sub.name);
+            return sub;
+          } catch {
+            // Only keep if found via bruteforce/httpcrawl (DNS-verified at discovery time)
+            // Passive DNS sources (rapiddns, anubis etc.) may have stale entries
+            if (sub.source === "bruteforce" || sub.source === "httpcrawl") return sub;
+            return null; // stale passive DNS entry — drop it
+          }
+        }
+      }
     })
-  );
+  )).filter((s): s is NonNullable<typeof s> => s !== null);
 
   // Technologies: DNS/SSL base + Shodan banner enrichment
   const baseTechs    = detectTechnologies(domain, dnsRecords, ssl);
