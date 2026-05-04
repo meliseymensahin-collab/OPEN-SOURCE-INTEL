@@ -58,10 +58,10 @@ export default function Home() {
       <div className="w-full max-w-4xl space-y-12 pt-8">
         {/* Header */}
         <div className="text-center space-y-4">
-          <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-full mb-4 animate-float">
+          <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-full mb-4">
             <Shield className="w-12 h-12 text-primary" />
           </div>
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tighter glitch" data-text="OSINT_DOMAIN_ANALYZER">
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tighter">
             OSINT_DOMAIN_ANALYZER
           </h1>
           <p className="text-muted-foreground max-w-2xl mx-auto font-mono text-sm md:text-base">
@@ -88,7 +88,7 @@ export default function Home() {
               <Button 
                 type="submit" 
                 disabled={!domain.trim()}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 hover:scan-pulse font-bold rounded"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold rounded"
                 data-testid="button-analyze"
               >
                 <Search className="w-4 h-4 mr-2" />
@@ -191,7 +191,7 @@ export default function Home() {
                 <div className="flex justify-between items-center pb-2 border-b border-border">
                   <span className="text-muted-foreground">API Connection</span>
                   <span className="text-green-500 font-bold flex items-center">
-                    <span className="w-2 h-2 rounded-full bg-green-500 mr-2 animate-pulse"></span>
+                    <span className="w-2 h-2 rounded-full bg-green-500 mr-2"></span>
                     ONLINE
                   </span>
                 </div>

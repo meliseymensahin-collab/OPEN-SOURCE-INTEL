@@ -100,13 +100,13 @@ export default function Report() {
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
         <div className="w-full max-w-xl space-y-8">
           <div className="text-center space-y-4">
-            <div className="inline-flex p-4 rounded-full bg-primary/10 mb-4 scan-pulse">
-              <Activity className="w-12 h-12 text-primary animate-pulse" />
+            <div className="inline-flex p-4 rounded-full bg-primary/10 mb-4">
+              <Activity className="w-12 h-12 text-primary" />
             </div>
-            <h2 className="text-2xl font-bold font-mono glitch" data-text={`ANALYZING ${domain.toUpperCase()}`}>
+            <h2 className="text-2xl font-bold font-mono">
               ANALYZING {domain.toUpperCase()}
             </h2>
-            <p className="text-muted-foreground font-mono animate-pulse">
+            <p className="text-muted-foreground font-mono">
               {SCAN_STEPS[scanStep]}
             </p>
           </div>
@@ -126,11 +126,11 @@ export default function Report() {
           <div className="bg-card border border-border p-4 rounded-md font-mono text-xs text-muted-foreground overflow-hidden">
             <div className="opacity-50">] Target acquired: {domain}</div>
             {Array.from({ length: scanStep + 1 }).map((_, i) => (
-              <div key={i} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div key={i}>
                 ] {SCAN_STEPS[i]} {i < scanStep ? "[DONE]" : "[IN_PROGRESS]"}
               </div>
             ))}
-            <div className="animate-pulse">_</div>
+            <div>_</div>
           </div>
         </div>
       </div>
@@ -196,7 +196,7 @@ export default function Report() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-card>
           <div className="space-y-2">
             <div className="flex items-center space-x-3">
-              <h1 className="text-4xl md:text-5xl font-bold font-mono tracking-tight glitch" data-text={report.domain}>
+              <h1 className="text-4xl md:text-5xl font-bold font-mono tracking-tight">
                 {report.domain}
               </h1>
               <Badge variant="outline" className={`uppercase font-bold tracking-widest px-3 py-1 ${getRiskColor(report.riskScore.level)}`}>

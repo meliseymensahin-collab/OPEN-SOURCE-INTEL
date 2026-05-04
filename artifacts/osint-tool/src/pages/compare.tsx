@@ -230,7 +230,7 @@ export default function Compare() {
         )}
 
         {canCompare && reportA && reportB && (
-          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="space-y-8">
             {/* Risk Score Banner */}
             <div className="grid grid-cols-3 gap-4 items-center">
               <Card className="border-border bg-card/50">
