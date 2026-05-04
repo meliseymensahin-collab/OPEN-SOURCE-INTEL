@@ -558,17 +558,17 @@ async function fetchSubdomainsFromUrlScan(domain: string): Promise<Subdomain[]> 
 }
 
 const COMMON_SUBDOMAINS = [
-  "www","mail","webmail","smtp","pop","imap","ftp","sftp","ns1","ns2","ns3","dns","dns1","dns2",
+  "www","mail","webmail","ns1","ns2","ns3","dns","dns1","dns2",
   "vpn","remote","rdp","api","app","apps","dev","staging","test","beta","demo","admin","panel",
   "cpanel","whm","portal","dashboard","login","secure","auth","sso","intranet","internal",
   "blog","shop","store","pay","payment","owa","exchange","m","mobile","static","cdn","media",
   "img","images","assets","upload","download","files","backup","git","gitlab","github","jira",
   "confluence","wiki","docs","help","support","ticket","crm","erp","cloud","hosting","server",
-  "host","mx","smtp2","mail2","email","newsletter","list","news","forum","chat","video","meet",
+  "host","mx","mail2","email","newsletter","list","news","forum","chat","video","meet",
   "conference","monitor","nagios","grafana","kibana","elastic","jenkins","ci","deploy","status",
   "health","ping","api2","v1","v2","old","new","staging2","uat","qa","prod","production",
   // Turkish municipality / government specific
-  "e","etahsilat","tahsilat","edevlet","eodeme","odeme","basvuru","hizmet","keos","webtapu",
+  "e","etahsilat","tahsilat","ebelediye","edevlet","eodeme","odeme","basvuru","hizmet","keos","webtapu",
   "ilan","ihale","evrak","belge","bilgi","duyuru","meclis","muhtarlik","nufus","izin",
   "ruhsat","imar","kentrehberi","bimer","cbs","gis","harita","kent","smart","akilli",
   "earsiv","arsiv","belgesorgu","vezneler","online","destek","halk","talep","sozlesme",
@@ -682,6 +682,26 @@ async function bruteforceSubdomains(domain: string): Promise<Subdomain[]> {
       }
     }
   }
+
+  // İkinci seviye: bulunan her subdomain için www.{sub} kontrol et (ör: www.ebelediye.darende.bel.tr)
+  const secondLevel = await Promise.allSettled(
+    results.map(async (sub) => {
+      const wwwFqdn = `www.${sub.name}`;
+      try {
+        const ips = await dns.resolve4(wwwFqdn);
+        if (ips.length > 0 && ips.every(ip => wildcardIps.has(ip))) return null;
+        return wwwFqdn;
+      } catch {
+        return null;
+      }
+    })
+  );
+  for (const r of secondLevel) {
+    if (r.status === "fulfilled" && r.value) {
+      results.push({ name: r.value, source: "bruteforce" });
+    }
+  }
+
   return results;
 }
 
