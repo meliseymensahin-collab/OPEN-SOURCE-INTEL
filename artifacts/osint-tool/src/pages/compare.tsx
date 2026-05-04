@@ -7,6 +7,7 @@ import {
 import {
   useGetAnalysisHistory,
   useGetAnalysisById,
+  getGetAnalysisByIdQueryKey,
   DomainReport,
   getGetAnalysisHistoryQueryKey,
 } from "@workspace/api-client-react";
@@ -147,7 +148,7 @@ function ScanSelector({
 
 function ReportLoader({ id, children }: { id: number | null; children: (r: DomainReport) => React.ReactNode }) {
   const { data, isLoading, isError } = useGetAnalysisById(id ?? 0, {
-    query: { enabled: id !== null },
+    query: { enabled: id !== null, queryKey: getGetAnalysisByIdQueryKey(id ?? 0) },
   });
   if (!id) return null;
   if (isLoading) return (
@@ -174,8 +175,8 @@ export default function Compare() {
     query: { queryKey: getGetAnalysisHistoryQueryKey() },
   });
 
-  const { data: reportA } = useGetAnalysisById(scanA?.id ?? 0, { query: { enabled: !!scanA } });
-  const { data: reportB } = useGetAnalysisById(scanB?.id ?? 0, { query: { enabled: !!scanB } });
+  const { data: reportA } = useGetAnalysisById(scanA?.id ?? 0, { query: { enabled: !!scanA, queryKey: getGetAnalysisByIdQueryKey(scanA?.id ?? 0) } });
+  const { data: reportB } = useGetAnalysisById(scanB?.id ?? 0, { query: { enabled: !!scanB, queryKey: getGetAnalysisByIdQueryKey(scanB?.id ?? 0) } });
 
   const history = historyData?.items ?? [];
   const canCompare = !!reportA && !!reportB;

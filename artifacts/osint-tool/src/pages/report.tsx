@@ -4,11 +4,14 @@ import {
   Shield, AlertTriangle, CheckCircle, XCircle, Download, 
   Globe, Server, Database, Lock, Mail, Activity, 
   ChevronRight, Network, ArrowLeft, Cpu, Bug, Tag,
-  ExternalLink, Terminal, AlertOctagon, Info
+  ExternalLink, Terminal, AlertOctagon, Info, Loader2
 } from "lucide-react";
+import { PDFDownloadLink } from "@react-pdf/renderer";
+import { ReportPDF } from "@/components/ReportPDF";
 import { 
   useAnalyzeDomain,
   useGetCveDetail,
+  getGetCveDetailQueryKey,
   DomainReport,
   DomainReportOpenPortsItem,
   SecurityCheckStatus,
@@ -79,14 +82,17 @@ export default function Report() {
           if (prev < SCAN_STEPS.length - 1) return prev + 1;
           return prev;
         });
-      }, 1500); // Change step every 1.5s
+      }, 1500);
       return () => clearInterval(interval);
     }
+    return undefined;
   }, [analyzeDomain.isPending]);
 
   const handlePrint = () => {
     window.print();
   };
+
+  const pdfFilename = report ? `osint-${report.domain}-${new Date(report.analyzedAt).toISOString().slice(0, 10)}.pdf` : "osint-report.pdf";
 
   if (analyzeDomain.isPending || !report) {
     return (
@@ -161,10 +167,26 @@ export default function Report() {
           <div className="font-mono font-bold text-sm tracking-widest text-primary/80">
             OSINT // DOMAIN REPORT
           </div>
-          <Button variant="outline" size="sm" onClick={handlePrint} className="font-mono border-primary/30 hover:bg-primary/10 hover:text-primary">
-            <Download className="w-4 h-4 mr-2" />
-            EXPORT PDF
-          </Button>
+          <PDFDownloadLink
+            document={<ReportPDF report={report} />}
+            fileName={pdfFilename}
+            className="inline-flex"
+          >
+            {({ loading }) => (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                className="font-mono border-primary/30 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+              >
+                {loading ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />BUILDING…</>
+                ) : (
+                  <><Download className="w-4 h-4 mr-2" />EXPORT PDF</>
+                )}
+              </Button>
+            )}
+          </PDFDownloadLink>
         </div>
       </div>
 
@@ -881,7 +903,7 @@ function GraphVisualizer({ nodes, edges }: { nodes: any[], edges: any[] }) {
 
 function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () => void }) {
   const { data, isLoading, isError } = useGetCveDetail(cveId ?? "", {
-    query: { enabled: !!cveId },
+    query: { enabled: !!cveId, queryKey: getGetCveDetailQueryKey(cveId ?? "") },
   });
 
   const getSeverityColor = (severity?: string) => {
