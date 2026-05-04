@@ -25,10 +25,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 function getRiskColor(level: string) {
   switch (level) {
-    case "critical": return "text-destructive";
-    case "high":     return "text-orange-500";
-    case "medium":   return "text-amber-700";
-    case "low":      return "text-green-500";
+    case "critical": return "text-red-700";
+    case "high":     return "text-orange-700";
+    case "medium":   return "text-yellow-700";
+    case "low":      return "text-green-700";
     default:         return "text-muted-foreground";
   }
 }
@@ -54,17 +54,17 @@ function AlertCard({ alert, onSeen }: { alert: ScanAlert; onSeen: (id: number) =
                   </span>
                 )}
                 {alert.newCves.length > 0 && (
-                  <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-[10px]">
+                  <Badge className="bg-red-200 text-red-800 border-red-400 text-[10px]">
                     <Bug className="w-2.5 h-2.5 mr-1" />{alert.newCves.length} new CVE{alert.newCves.length > 1 ? "s" : ""}
                   </Badge>
                 )}
                 {alert.newPorts.length > 0 && (
-                  <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 text-[10px]">
+                  <Badge className="bg-orange-200 text-orange-800 border-orange-400 text-[10px]">
                     <Plus className="w-2.5 h-2.5 mr-1" />{alert.newPorts.length} port{alert.newPorts.length > 1 ? "s" : ""} opened
                   </Badge>
                 )}
                 {alert.removedPorts.length > 0 && (
-                  <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px]">
+                  <Badge className="bg-green-200 text-green-800 border-green-400 text-[10px]">
                     <Minus className="w-2.5 h-2.5 mr-1" />{alert.removedPorts.length} port{alert.removedPorts.length > 1 ? "s" : ""} closed
                   </Badge>
                 )}

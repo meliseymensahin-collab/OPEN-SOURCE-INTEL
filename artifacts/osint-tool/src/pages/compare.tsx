@@ -20,11 +20,11 @@ type HistoryItem = { id: number; domain: string; analyzedAt: string; riskLevel: 
 
 function getRiskColor(level: string) {
   switch (level) {
-    case "critical": return "text-destructive bg-destructive/20 border-destructive/50";
-    case "high":     return "text-orange-500 bg-orange-500/20 border-orange-500/50";
-    case "medium":   return "text-amber-700 bg-amber-700/20 border-amber-700/50";
-    case "low":      return "text-green-500 bg-green-500/20 border-green-500/50";
-    default:         return "text-muted-foreground bg-muted border-border";
+    case "critical": return "text-red-900 bg-red-200 border-red-400";
+    case "high":     return "text-orange-900 bg-orange-200 border-orange-400";
+    case "medium":   return "text-yellow-900 bg-yellow-200 border-yellow-500";
+    case "low":      return "text-green-900 bg-green-200 border-green-400";
+    default:         return "text-gray-700 bg-gray-200 border-gray-400";
   }
 }
 
@@ -59,8 +59,8 @@ function SetDiff<T extends string>({
       <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground flex items-center gap-2">
         {icon} {label}
         <span className="ml-auto flex gap-2">
-          {added.length > 0 && <Badge className="bg-green-500/20 text-green-500 border-green-500/30 font-mono text-[10px]">+{added.length} new</Badge>}
-          {removed.length > 0 && <Badge className="bg-destructive/20 text-destructive border-destructive/30 font-mono text-[10px]">-{removed.length} gone</Badge>}
+          {added.length > 0 && <Badge className="bg-green-200 text-green-800 border-green-400 font-mono text-[10px]">+{added.length} new</Badge>}
+          {removed.length > 0 && <Badge className="bg-red-200 text-red-800 border-red-400 font-mono text-[10px]">-{removed.length} gone</Badge>}
         </span>
       </h4>
       <div className="space-y-1">
@@ -237,8 +237,8 @@ export default function Compare() {
                 <CardContent className="p-6 text-center space-y-2">
                   <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{scanA!.domain}</div>
                   <div className={`text-5xl font-bold font-mono ${
-                    reportA.riskScore.overall > 80 ? "text-green-500" :
-                    reportA.riskScore.overall > 60 ? "text-amber-700" : "text-destructive"
+                    reportA.riskScore.overall > 80 ? "text-green-600" :
+                    reportA.riskScore.overall > 60 ? "text-yellow-700" : "text-red-600"
                   }`}>{reportA.riskScore.overall}</div>
                   <Badge variant="outline" className={`uppercase text-xs ${getRiskColor(reportA.riskScore.level)}`}>{reportA.riskScore.level}</Badge>
                   <div className="text-xs text-muted-foreground font-mono">{new Date(reportA.analyzedAt).toLocaleDateString()}</div>
@@ -260,8 +260,8 @@ export default function Compare() {
                 <CardContent className="p-6 text-center space-y-2">
                   <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{scanB!.domain}</div>
                   <div className={`text-5xl font-bold font-mono ${
-                    reportB.riskScore.overall > 80 ? "text-green-500" :
-                    reportB.riskScore.overall > 60 ? "text-amber-700" : "text-destructive"
+                    reportB.riskScore.overall > 80 ? "text-green-600" :
+                    reportB.riskScore.overall > 60 ? "text-yellow-700" : "text-red-600"
                   }`}>{reportB.riskScore.overall}</div>
                   <Badge variant="outline" className={`uppercase text-xs ${getRiskColor(reportB.riskScore.level)}`}>{reportB.riskScore.level}</Badge>
                   <div className="text-xs text-muted-foreground font-mono">{new Date(reportB.analyzedAt).toLocaleDateString()}</div>
@@ -360,7 +360,7 @@ export default function Compare() {
                   ].map(({ label, a, b }) => (
                     <div key={label} className="space-y-1">
                       <div className="text-xs text-muted-foreground uppercase tracking-wider">{label}</div>
-                      <div className={a !== b ? "text-amber-700" : "text-muted-foreground"}>
+                      <div className={a !== b ? "text-yellow-700" : "text-muted-foreground"}>
                         {a || "—"}
                       </div>
                       {a !== b && (

@@ -139,19 +139,19 @@ export default function Report() {
 
   const getRiskColor = (level: RiskScoreLevel | string) => {
     switch (level) {
-      case 'critical': return 'text-destructive bg-destructive/20 border-destructive/50';
-      case 'high': return 'text-orange-500 bg-orange-500/20 border-orange-500/50';
-      case 'medium': return 'text-amber-700 bg-amber-700/20 border-amber-700/50';
-      case 'low': return 'text-green-500 bg-green-500/20 border-green-500/50';
-      default: return 'text-muted-foreground bg-muted border-border';
+      case 'critical': return 'text-red-900 bg-red-200 border-red-400';
+      case 'high':     return 'text-orange-900 bg-orange-200 border-orange-400';
+      case 'medium':   return 'text-yellow-900 bg-yellow-200 border-yellow-500';
+      case 'low':      return 'text-green-900 bg-green-200 border-green-400';
+      default: return 'text-gray-700 bg-gray-200 border-gray-400';
     }
   };
 
   const getStatusIcon = (status: SecurityCheckStatus) => {
     switch (status) {
-      case 'pass': return <CheckCircle className="w-5 h-5 text-green-500" />;
-      case 'fail': return <XCircle className="w-5 h-5 text-destructive" />;
-      case 'warning': return <AlertTriangle className="w-5 h-5 text-amber-700" />;
+      case 'pass': return <CheckCircle className="w-5 h-5 text-green-600" />;
+      case 'fail': return <XCircle className="w-5 h-5 text-red-600" />;
+      case 'warning': return <AlertTriangle className="w-5 h-5 text-yellow-600" />;
       default: return <Shield className="w-5 h-5 text-muted-foreground" />;
     }
   };
@@ -224,8 +224,8 @@ export default function Report() {
               <div className="text-xs text-muted-foreground font-mono font-bold tracking-wider mb-1">OVERALL SCORE</div>
               <div className="text-3xl font-bold font-mono leading-none">
                 <span className={
-                  report.riskScore.overall > 80 ? 'text-green-500' :
-                  report.riskScore.overall > 60 ? 'text-amber-700' : 'text-destructive'
+                  report.riskScore.overall > 80 ? 'text-green-600' :
+                  report.riskScore.overall > 60 ? 'text-yellow-700' : 'text-red-600'
                 }>{report.riskScore.overall}</span>
                 <span className="text-muted-foreground text-xl">/100</span>
               </div>
@@ -922,19 +922,19 @@ function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () 
 
   const getSeverityColor = (severity?: string) => {
     switch (severity?.toUpperCase()) {
-      case "CRITICAL": return "text-destructive bg-destructive/20 border-destructive/50";
-      case "HIGH": return "text-orange-500 bg-orange-500/20 border-orange-500/50";
-      case "MEDIUM": return "text-amber-700 bg-amber-700/20 border-amber-700/50";
-      case "LOW": return "text-green-500 bg-green-500/20 border-green-500/50";
-      default: return "text-muted-foreground bg-muted border-border";
+      case "CRITICAL": return "text-red-900 bg-red-200 border-red-400";
+      case "HIGH":     return "text-orange-900 bg-orange-200 border-orange-400";
+      case "MEDIUM":   return "text-yellow-900 bg-yellow-200 border-yellow-500";
+      case "LOW":      return "text-green-900 bg-green-200 border-green-400";
+      default:         return "text-gray-700 bg-gray-200 border-gray-400";
     }
   };
 
   const getCvssBarColor = (score?: number) => {
-    if (!score) return "bg-muted";
-    if (score >= 9) return "bg-destructive";
+    if (!score) return "bg-gray-300";
+    if (score >= 9) return "bg-red-500";
     if (score >= 7) return "bg-orange-500";
-    if (score >= 4) return "bg-amber-700";
+    if (score >= 4) return "bg-yellow-500";
     return "bg-green-500";
   };
 

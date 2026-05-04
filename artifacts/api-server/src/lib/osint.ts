@@ -472,11 +472,68 @@ async function fetchSubdomainsFromOTX(domain: string): Promise<Subdomain[]> {
   }
 }
 
+async function fetchSubdomainsFromAnubis(domain: string): Promise<Subdomain[]> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(`https://jldc.me/anubis/subdomains/${domain}`, { signal: controller.signal });
+      if (!res.ok) return [];
+      const data = await res.json() as string[];
+      if (!Array.isArray(data)) return [];
+      const seen = new Set<string>();
+      const results: Subdomain[] = [];
+      for (const name of data) {
+        const clean = (name ?? "").trim().toLowerCase();
+        if (clean && clean.endsWith(`.${domain}`) && !seen.has(clean)) {
+          seen.add(clean);
+          results.push({ name: clean, source: "anubis" });
+        }
+      }
+      return results.slice(0, 80);
+    } finally { clearTimeout(timer); }
+  } catch (err) {
+    logger.warn({ err, domain }, "Anubis lookup failed");
+    return [];
+  }
+}
+
+async function fetchSubdomainsFromRapidDNS(domain: string): Promise<Subdomain[]> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(`https://rapiddns.io/subdomain/${domain}?full=1&down=1#result`, {
+        signal: controller.signal,
+        headers: { "User-Agent": "Mozilla/5.0" }
+      });
+      if (!res.ok) return [];
+      const html = await res.text();
+      const matches = html.matchAll(/<td>([a-z0-9._-]+\.[a-z]{2,})<\/td>/gi);
+      const seen = new Set<string>();
+      const results: Subdomain[] = [];
+      for (const m of matches) {
+        const clean = m[1].trim().toLowerCase();
+        if (clean && clean.endsWith(`.${domain}`) && !seen.has(clean)) {
+          seen.add(clean);
+          results.push({ name: clean, source: "rapiddns" });
+        }
+      }
+      return results.slice(0, 80);
+    } finally { clearTimeout(timer); }
+  } catch (err) {
+    logger.warn({ err, domain }, "RapidDNS lookup failed");
+    return [];
+  }
+}
+
 async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
-  const [crtSh, hackerTarget, otx] = await Promise.allSettled([
+  const [crtSh, hackerTarget, otx, anubis, rapidDns] = await Promise.allSettled([
     fetchSubdomainsFromCrtSh(domain),
     fetchSubdomainsFromHackerTarget(domain),
     fetchSubdomainsFromOTX(domain),
+    fetchSubdomainsFromAnubis(domain),
+    fetchSubdomainsFromRapidDNS(domain),
   ]);
 
   const seen = new Set<string>();
@@ -491,9 +548,11 @@ async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
   if (crtSh.status === "fulfilled")       addAll(crtSh.value);
   if (hackerTarget.status === "fulfilled") addAll(hackerTarget.value);
   if (otx.status === "fulfilled")          addAll(otx.value);
+  if (anubis.status === "fulfilled")       addAll(anubis.value);
+  if (rapidDns.status === "fulfilled")     addAll(rapidDns.value);
 
-  logger.info({ domain, total: merged.length, crtSh: crtSh.status, hackerTarget: hackerTarget.status, otx: otx.status }, "Subdomain discovery complete");
-  return merged.slice(0, 100);
+  logger.info({ domain, total: merged.length, crtSh: crtSh.status, hackerTarget: hackerTarget.status, otx: otx.status, anubis: anubis.status, rapidDns: rapidDns.status }, "Subdomain discovery complete");
+  return merged.slice(0, 150);
 }
 
 async function resolveDnsRecords(domain: string): Promise<DnsRecord[]> {

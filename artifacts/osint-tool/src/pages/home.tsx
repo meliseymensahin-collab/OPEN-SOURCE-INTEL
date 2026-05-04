@@ -159,10 +159,10 @@ export default function Home() {
                             {new Date(item.analyzedAt).toLocaleDateString()}
                           </span>
                           <span className={`text-xs px-2 py-1 rounded font-bold uppercase ${
-                            item.riskLevel === 'critical' ? 'bg-destructive/20 text-destructive' :
-                            item.riskLevel === 'high'     ? 'bg-destructive/20 text-destructive' :
-                            item.riskLevel === 'medium'   ? 'bg-amber-700/20 text-amber-700' :
-                            'bg-green-500/20 text-green-500'
+                            item.riskLevel === 'critical' ? 'bg-red-200 text-red-900' :
+                            item.riskLevel === 'high'     ? 'bg-orange-200 text-orange-900' :
+                            item.riskLevel === 'medium'   ? 'bg-yellow-200 text-yellow-900' :
+                            'bg-green-200 text-green-900'
                           }`}>
                             {item.riskLevel}
                           </span>
