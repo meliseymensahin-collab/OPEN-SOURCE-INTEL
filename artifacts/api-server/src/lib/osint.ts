@@ -514,21 +514,50 @@ async function getIpInfo(ip: string): Promise<{
   asn?: string; asnOrg?: string; country?: string;
   city?: string; isp?: string; latitude?: number; longitude?: number;
 }> {
+  // Primary: ip-api.com — free, no key, 45 req/min
   try {
-    const data = await fetchJson(`https://ipapi.co/${ip}/json/`) as Record<string, unknown>;
-    return {
-      asn:      typeof data.asn          === "string" ? data.asn          : undefined,
-      asnOrg:   typeof data.org          === "string" ? data.org          : undefined,
-      country:  typeof data.country_name === "string" ? data.country_name : undefined,
-      city:     typeof data.city         === "string" ? data.city         : undefined,
-      isp:      typeof data.org          === "string" ? data.org          : undefined,
-      latitude: typeof data.latitude     === "number" ? data.latitude     : undefined,
-      longitude:typeof data.longitude    === "number" ? data.longitude    : undefined,
-    };
+    const data = await fetchJson(
+      `http://ip-api.com/json/${ip}?fields=status,country,city,isp,org,as,lat,lon`
+    ) as Record<string, unknown>;
+    if (data.status === "success") {
+      // "as" field looks like "AS15169 Google LLC" — split out the number
+      const asField = typeof data.as === "string" ? data.as : "";
+      const asnMatch = asField.match(/^(AS\d+)\s*(.*)/);
+      return {
+        asn:      asnMatch ? asnMatch[1] : undefined,
+        asnOrg:   typeof data.org === "string" && data.org ? data.org
+                    : asnMatch?.[2] || undefined,
+        country:  typeof data.country === "string" ? data.country : undefined,
+        city:     typeof data.city    === "string" ? data.city    : undefined,
+        isp:      typeof data.isp     === "string" ? data.isp     : undefined,
+        latitude: typeof data.lat     === "number" ? data.lat     : undefined,
+        longitude:typeof data.lon     === "number" ? data.lon     : undefined,
+      };
+    }
   } catch (err) {
-    logger.warn({ err, ip }, "ipapi lookup failed");
-    return {};
+    logger.warn({ err, ip }, "ip-api.com lookup failed, trying fallback");
   }
+
+  // Fallback: ipwho.is — free, no key
+  try {
+    const data = await fetchJson(`https://ipwho.is/${ip}`) as Record<string, unknown>;
+    if (data.success === true) {
+      const connection = data.connection as Record<string, unknown> | undefined;
+      return {
+        asn:      connection && typeof connection.asn    === "number" ? `AS${connection.asn}` : undefined,
+        asnOrg:   connection && typeof connection.org    === "string" ? connection.org         : undefined,
+        country:  typeof data.country  === "string" ? data.country  : undefined,
+        city:     typeof data.city     === "string" ? data.city     : undefined,
+        isp:      connection && typeof connection.isp    === "string" ? connection.isp          : undefined,
+        latitude: typeof data.latitude === "number" ? data.latitude : undefined,
+        longitude:typeof data.longitude=== "number" ? data.longitude: undefined,
+      };
+    }
+  } catch (err) {
+    logger.warn({ err, ip }, "ipwho.is lookup failed");
+  }
+
+  return {};
 }
 
 async function getSslInfo(domain: string): Promise<SslInfo | undefined> {
