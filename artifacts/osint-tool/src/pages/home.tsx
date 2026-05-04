@@ -1,10 +1,16 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { Search, ShieldAlert, Activity, Crosshair, Shield, GitCompare } from "lucide-react";
+import { Search, ShieldAlert, Activity, Crosshair, Shield, GitCompare, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useGetAnalysisHistory, getGetAnalysisHistoryQueryKey } from "@workspace/api-client-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  useGetAnalysisHistory,
+  useListAlerts,
+  getGetAnalysisHistoryQueryKey,
+  getListAlertsQueryKey,
+} from "@workspace/api-client-react";
 
 export default function Home() {
   const [, setLocation] = useLocation();
@@ -12,6 +18,11 @@ export default function Home() {
   const { data: historyData, isLoading } = useGetAnalysisHistory({ 
     query: { queryKey: getGetAnalysisHistoryQueryKey() } 
   });
+  const { data: alertsData } = useListAlerts(
+    { unseenOnly: true },
+    { query: { queryKey: getListAlertsQueryKey({ unseenOnly: true }) } }
+  );
+  const unseenCount = alertsData?.unseenCount ?? 0;
 
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,8 +32,26 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center pt-24 px-4 sm:px-6">
-      <div className="w-full max-w-4xl space-y-12">
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center pt-16 px-4 sm:px-6">
+      {/* Top nav */}
+      <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-end px-6 h-12 border-b border-border/30 bg-background/80 backdrop-blur">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setLocation("/alerts")}
+          className="relative font-mono text-xs text-muted-foreground hover:text-primary"
+        >
+          <Bell className="w-4 h-4 mr-1.5" />
+          ALERTS
+          {unseenCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-destructive text-[10px] text-white flex items-center justify-center font-bold">
+              {unseenCount > 9 ? "9+" : unseenCount}
+            </span>
+          )}
+        </Button>
+      </div>
+
+      <div className="w-full max-w-4xl space-y-12 pt-8">
         {/* Header */}
         <div className="text-center space-y-4">
           <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-full mb-4 animate-float">

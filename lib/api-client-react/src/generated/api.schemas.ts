@@ -202,6 +202,54 @@ export interface HistoryResponse {
   total: number;
 }
 
+export type CreateScheduleRequestFrequency =
+  (typeof CreateScheduleRequestFrequency)[keyof typeof CreateScheduleRequestFrequency];
+
+export const CreateScheduleRequestFrequency = {
+  daily: "daily",
+  weekly: "weekly",
+} as const;
+
+export interface CreateScheduleRequest {
+  domain: string;
+  frequency: CreateScheduleRequestFrequency;
+}
+
+export interface Schedule {
+  id: number;
+  domain: string;
+  frequency: string;
+  createdAt: string;
+  lastRunAt?: string | null;
+  nextRunAt: string;
+}
+
+export interface ScheduleList {
+  items: Schedule[];
+  total: number;
+}
+
+export interface ScanAlert {
+  id: number;
+  scheduledScanId: number;
+  domain: string;
+  analysisIdNew: number;
+  analysisIdPrev?: number | null;
+  scoreDelta: number;
+  newCves: string[];
+  newPorts: string[];
+  removedPorts: string[];
+  newSubdomains: string[];
+  createdAt: string;
+  seen: boolean;
+}
+
+export interface AlertList {
+  items: ScanAlert[];
+  total: number;
+  unseenCount: number;
+}
+
 export interface CveDetail {
   id: string;
   description: string;
@@ -212,3 +260,15 @@ export interface CveDetail {
   lastModifiedDate?: string;
   references?: string[];
 }
+
+export type DeleteSchedule200 = {
+  success: boolean;
+};
+
+export type ListAlertsParams = {
+  unseenOnly?: boolean;
+};
+
+export type MarkAlertSeen200 = {
+  success: boolean;
+};

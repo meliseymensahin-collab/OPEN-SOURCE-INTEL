@@ -154,6 +154,115 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /osint/schedules:
+    get:
+      operationId: listSchedules
+      tags: [osint]
+      summary: List all scheduled re-scans
+      responses:
+        "200":
+          description: List of schedules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleList"
+    post:
+      operationId: createSchedule
+      tags: [osint]
+      summary: Schedule a domain for periodic re-scanning
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateScheduleRequest"
+      responses:
+        "201":
+          description: Schedule created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /osint/schedules/{id}:
+    delete:
+      operationId: deleteSchedule
+      tags: [osint]
+      summary: Remove a scheduled re-scan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                required:
+                  - success
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /osint/alerts:
+    get:
+      operationId: listAlerts
+      tags: [osint]
+      summary: List scan change alerts
+      parameters:
+        - name: unseenOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Alert list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertList"
+
+  /osint/alerts/{id}/seen:
+    post:
+      operationId: markAlertSeen
+      tags: [osint]
+      summary: Mark an alert as seen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Marked seen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                required:
+                  - success
+
   /osint/cve/{cveId}:
     get:
       operationId: getCveDetail
@@ -548,6 +657,119 @@ components:
       required:
         - items
         - total
+
+    CreateScheduleRequest:
+      type: object
+      properties:
+        domain:
+          type: string
+        frequency:
+          type: string
+          enum: [daily, weekly]
+      required:
+        - domain
+        - frequency
+
+    Schedule:
+      type: object
+      properties:
+        id:
+          type: number
+        domain:
+          type: string
+        frequency:
+          type: string
+        createdAt:
+          type: string
+        lastRunAt:
+          type: string
+          nullable: true
+        nextRunAt:
+          type: string
+      required:
+        - id
+        - domain
+        - frequency
+        - createdAt
+        - nextRunAt
+
+    ScheduleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Schedule"
+        total:
+          type: number
+      required:
+        - items
+        - total
+
+    ScanAlert:
+      type: object
+      properties:
+        id:
+          type: number
+        scheduledScanId:
+          type: number
+        domain:
+          type: string
+        analysisIdNew:
+          type: number
+        analysisIdPrev:
+          type: number
+          nullable: true
+        scoreDelta:
+          type: number
+        newCves:
+          type: array
+          items:
+            type: string
+        newPorts:
+          type: array
+          items:
+            type: string
+        removedPorts:
+          type: array
+          items:
+            type: string
+        newSubdomains:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+        seen:
+          type: boolean
+      required:
+        - id
+        - scheduledScanId
+        - domain
+        - analysisIdNew
+        - scoreDelta
+        - newCves
+        - newPorts
+        - removedPorts
+        - newSubdomains
+        - createdAt
+        - seen
+
+    AlertList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScanAlert"
+        total:
+          type: number
+        unseenCount:
+          type: number
+      required:
+        - items
+        - total
+        - unseenCount
 
     CveDetail:
       type: object

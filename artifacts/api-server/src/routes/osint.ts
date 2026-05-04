@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, analysesTable } from "@workspace/db";
-import { desc } from "drizzle-orm";
+import { db, analysesTable, scheduledScansTable, scanAlertsTable } from "@workspace/db";
+import { desc, eq, and, lte } from "drizzle-orm";
 import {
   AnalyzeDomainBody,
   AnalyzeDomainResponse,
@@ -13,8 +13,12 @@ import {
   GetAnalysisHistoryResponse,
   GetCveDetailResponse,
   GetAnalysisByIdResponse,
+  ListSchedulesResponse,
+  CreateScheduleBody,
+  DeleteScheduleResponse,
+  ListAlertsResponse,
+  MarkAlertSeenResponse,
 } from "@workspace/api-zod";
-import { eq } from "drizzle-orm";
 import { analyzeDomain } from "../lib/osint";
 import dns from "node:dns/promises";
 
@@ -341,6 +345,126 @@ router.get("/osint/history", async (req, res): Promise<void> => {
   } catch (err) {
     req.log.error({ err }, "Failed to fetch history");
     res.json(GetAnalysisHistoryResponse.parse({ items: [], total: 0 }));
+  }
+});
+
+// ── Schedules ─────────────────────────────────────────────────────────────────
+
+router.get("/osint/schedules", async (req, res): Promise<void> => {
+  try {
+    const rows = await db.select().from(scheduledScansTable).orderBy(desc(scheduledScansTable.createdAt));
+    const items = rows.map(r => ({
+      id: r.id,
+      domain: r.domain,
+      frequency: r.frequency,
+      createdAt: r.createdAt.toISOString(),
+      lastRunAt: r.lastRunAt?.toISOString() ?? null,
+      nextRunAt: r.nextRunAt.toISOString(),
+    }));
+    res.json(ListSchedulesResponse.parse({ items, total: items.length }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to list schedules");
+    res.json(ListSchedulesResponse.parse({ items: [], total: 0 }));
+  }
+});
+
+router.post("/osint/schedules", async (req, res): Promise<void> => {
+  const parsed = CreateScheduleBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "validation_error", message: parsed.error.message });
+    return;
+  }
+  const { domain, frequency } = parsed.data;
+  if (!isValidDomain(domain)) {
+    res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
+    return;
+  }
+  const nextRunAt = new Date(Date.now() + (frequency === "weekly" ? 7 * 86400_000 : 86400_000));
+  try {
+    const [row] = await db.insert(scheduledScansTable).values({ domain, frequency, nextRunAt }).returning();
+    res.status(201).json({
+      id: row.id,
+      domain: row.domain,
+      frequency: row.frequency,
+      createdAt: row.createdAt.toISOString(),
+      lastRunAt: null,
+      nextRunAt: row.nextRunAt.toISOString(),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to create schedule");
+    res.status(500).json({ error: "create_failed", message: "Failed to create schedule." });
+  }
+});
+
+router.delete("/osint/schedules/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "invalid_id", message: "ID must be a number." });
+    return;
+  }
+  try {
+    const deleted = await db.delete(scheduledScansTable).where(eq(scheduledScansTable.id, id)).returning();
+    if (!deleted.length) {
+      res.status(404).json({ error: "not_found", message: "Schedule not found." });
+      return;
+    }
+    res.json(DeleteScheduleResponse.parse({ success: true }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to delete schedule");
+    res.status(500).json({ error: "delete_failed", message: "Failed to delete schedule." });
+  }
+});
+
+// ── Alerts ────────────────────────────────────────────────────────────────────
+
+router.get("/osint/alerts", async (req, res): Promise<void> => {
+  const unseenOnly = req.query.unseenOnly === "true";
+  try {
+    const conditions = unseenOnly ? [eq(scanAlertsTable.seen, false)] : [];
+    const rows = await db
+      .select()
+      .from(scanAlertsTable)
+      .where(conditions.length ? and(...conditions) : undefined)
+      .orderBy(desc(scanAlertsTable.createdAt))
+      .limit(50);
+
+    const allRows = await db.select({ id: scanAlertsTable.id }).from(scanAlertsTable).where(eq(scanAlertsTable.seen, false));
+    const unseenCount = allRows.length;
+
+    const items = rows.map(r => ({
+      id: r.id,
+      scheduledScanId: r.scheduledScanId,
+      domain: r.domain,
+      analysisIdNew: r.analysisIdNew,
+      analysisIdPrev: r.analysisIdPrev ?? null,
+      scoreDelta: r.scoreDelta,
+      newCves: Array.isArray(r.newCves) ? r.newCves as string[] : [],
+      newPorts: Array.isArray(r.newPorts) ? r.newPorts as string[] : [],
+      removedPorts: Array.isArray(r.removedPorts) ? r.removedPorts as string[] : [],
+      newSubdomains: Array.isArray(r.newSubdomains) ? r.newSubdomains as string[] : [],
+      createdAt: r.createdAt.toISOString(),
+      seen: r.seen,
+    }));
+
+    res.json(ListAlertsResponse.parse({ items, total: items.length, unseenCount }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to list alerts");
+    res.json(ListAlertsResponse.parse({ items: [], total: 0, unseenCount: 0 }));
+  }
+});
+
+router.post("/osint/alerts/:id/seen", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "invalid_id", message: "ID must be a number." });
+    return;
+  }
+  try {
+    await db.update(scanAlertsTable).set({ seen: true }).where(eq(scanAlertsTable.id, id));
+    res.json(MarkAlertSeenResponse.parse({ success: true }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to mark alert seen");
+    res.status(500).json({ error: "update_failed", message: "Failed to mark alert seen." });
   }
 });
 

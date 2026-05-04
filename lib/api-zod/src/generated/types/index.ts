@@ -6,8 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./alertList";
 export * from "./analyzeRequest";
+export * from "./createScheduleRequest";
+export * from "./createScheduleRequestFrequency";
 export * from "./cveDetail";
+export * from "./deleteSchedule200";
 export * from "./dnsRecord";
 export * from "./dnsResponse";
 export * from "./domainReport";
@@ -21,9 +25,14 @@ export * from "./healthStatus";
 export * from "./historyItem";
 export * from "./historyResponse";
 export * from "./ipInfoResponse";
+export * from "./listAlertsParams";
+export * from "./markAlertSeen200";
 export * from "./riskScore";
 export * from "./riskScoreBreakdown";
 export * from "./riskScoreLevel";
+export * from "./scanAlert";
+export * from "./schedule";
+export * from "./scheduleList";
 export * from "./securityCheck";
 export * from "./securityCheckRiskLevel";
 export * from "./securityCheckStatus";

@@ -296,6 +296,81 @@ export const GetAnalysisByIdResponse = zod.object({
 });
 
 /**
+ * @summary List all scheduled re-scans
+ */
+export const ListSchedulesResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      domain: zod.string(),
+      frequency: zod.string(),
+      createdAt: zod.string(),
+      lastRunAt: zod.string().nullish(),
+      nextRunAt: zod.string(),
+    }),
+  ),
+  total: zod.number(),
+});
+
+/**
+ * @summary Schedule a domain for periodic re-scanning
+ */
+export const CreateScheduleBody = zod.object({
+  domain: zod.string(),
+  frequency: zod.enum(["daily", "weekly"]),
+});
+
+/**
+ * @summary Remove a scheduled re-scan
+ */
+export const DeleteScheduleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteScheduleResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary List scan change alerts
+ */
+export const ListAlertsQueryParams = zod.object({
+  unseenOnly: zod.coerce.boolean().optional(),
+});
+
+export const ListAlertsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      scheduledScanId: zod.number(),
+      domain: zod.string(),
+      analysisIdNew: zod.number(),
+      analysisIdPrev: zod.number().nullish(),
+      scoreDelta: zod.number(),
+      newCves: zod.array(zod.string()),
+      newPorts: zod.array(zod.string()),
+      removedPorts: zod.array(zod.string()),
+      newSubdomains: zod.array(zod.string()),
+      createdAt: zod.string(),
+      seen: zod.boolean(),
+    }),
+  ),
+  total: zod.number(),
+  unseenCount: zod.number(),
+});
+
+/**
+ * @summary Mark an alert as seen
+ */
+export const MarkAlertSeenParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const MarkAlertSeenResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
  * @summary Get CVE detail from NVD
  */
 export const GetCveDetailParams = zod.object({
