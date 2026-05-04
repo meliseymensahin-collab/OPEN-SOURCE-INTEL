@@ -76,47 +76,47 @@
   --elevate-1: rgba(255,100,180, .05);
   --elevate-2: rgba(255,100,180, .10);
 
-  /* Dusty pink background */
-  --background: 345 30% 22%;
-  --foreground: 320 65% 92%;
+  /* Dusty / muted pink background */
+  --background: 340 35% 72%;
+  --foreground: 330 50% 14%;
 
-  --card: 330 38% 11%;
-  --card-foreground: 320 65% 92%;
-  --card-border: 330 30% 20%;
+  --card: 340 30% 62%;
+  --card-foreground: 330 50% 12%;
+  --card-border: 335 25% 52%;
 
-  --popover: 330 38% 11%;
-  --popover-foreground: 320 65% 92%;
-  --popover-border: 330 30% 20%;
+  --popover: 340 30% 62%;
+  --popover-foreground: 330 50% 12%;
+  --popover-border: 335 25% 52%;
 
-  /* Hot pink / fuchsia primary */
-  --primary: 322 85% 65%;
-  --primary-foreground: 330 45% 7%;
+  /* Hot pink primary */
+  --primary: 330 75% 42%;
+  --primary-foreground: 330 80% 96%;
 
-  --secondary: 330 28% 18%;
-  --secondary-foreground: 320 65% 92%;
+  --secondary: 338 25% 55%;
+  --secondary-foreground: 330 50% 14%;
 
-  --muted: 330 25% 14%;
-  --muted-foreground: 320 25% 62%;
+  --muted: 338 22% 65%;
+  --muted-foreground: 330 35% 28%;
 
-  --accent: 322 85% 65%;
-  --accent-foreground: 330 45% 7%;
+  --accent: 330 75% 42%;
+  --accent-foreground: 330 80% 96%;
 
   /* Critical alerts */
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 320 65% 92%;
+  --destructive: 0 75% 45%;
+  --destructive-foreground: 0 0% 98%;
 
-  --border: 330 28% 21%;
-  --input: 330 28% 21%;
-  --ring: 322 85% 65%;
+  --border: 335 22% 52%;
+  --input: 335 22% 52%;
+  --ring: 330 75% 42%;
 
-  --sidebar: 330 40% 9%;
-  --sidebar-foreground: 320 65% 92%;
-  --sidebar-border: 330 28% 21%;
-  --sidebar-primary: 322 85% 65%;
-  --sidebar-primary-foreground: 330 45% 7%;
-  --sidebar-accent: 330 25% 14%;
-  --sidebar-accent-foreground: 320 65% 92%;
-  --sidebar-ring: 322 85% 65%;
+  --sidebar: 340 32% 64%;
+  --sidebar-foreground: 330 50% 14%;
+  --sidebar-border: 335 22% 52%;
+  --sidebar-primary: 330 75% 42%;
+  --sidebar-primary-foreground: 330 80% 96%;
+  --sidebar-accent: 338 22% 65%;
+  --sidebar-accent-foreground: 330 50% 14%;
+  --sidebar-ring: 330 75% 42%;
 
   --chart-1: 322 85% 65%;  /* Hot pink */
   --chart-2: 280 80% 68%;  /* Soft purple */
