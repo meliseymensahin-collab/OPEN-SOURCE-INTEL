@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Report from "@/pages/report";
+import ReportById from "@/pages/report-by-id";
 import Compare from "@/pages/compare";
 import Alerts from "@/pages/alerts";
 import { useEffect } from "react";
@@ -15,6 +16,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/report/id/:id" component={ReportById} />
       <Route path="/report/:domain" component={Report} />
       <Route path="/compare" component={Compare} />
       <Route path="/alerts" component={Alerts} />

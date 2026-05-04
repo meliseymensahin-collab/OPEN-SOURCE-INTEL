@@ -1,0 +1,389 @@
+import { useState } from "react";
+import { useRoute, useLocation } from "wouter";
+import {
+  Shield, AlertTriangle, CheckCircle, XCircle, Download,
+  Globe, Server, Database, Lock, Mail, Activity,
+  Network, ArrowLeft, Cpu, Bug, Tag,
+  ExternalLink, Terminal, AlertOctagon, Info, Loader2
+} from "lucide-react";
+import { PDFDownloadLink } from "@react-pdf/renderer";
+import { ReportPDF } from "@/components/ReportPDF";
+import {
+  useGetAnalysisById,
+  useGetCveDetail,
+  getGetCveDetailQueryKey,
+  DomainReport,
+  DomainReportOpenPortsItem,
+  SecurityCheckStatus,
+  RiskScoreLevel,
+  DomainReportOpenPortsItemRisk
+} from "@workspace/api-client-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { useQueryClient } from "@tanstack/react-query";
+
+export default function ReportById() {
+  const [, params] = useRoute("/report/id/:id");
+  const [, setLocation] = useLocation();
+  const id = parseInt(params?.id ?? "0", 10);
+
+  const [selectedPort, setSelectedPort] = useState<DomainReportOpenPortsItem | null>(null);
+  const [selectedCve, setSelectedCve] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const { data: report, isLoading, isError } = useGetAnalysisById(id, {
+    query: { enabled: !isNaN(id) && id > 0, staleTime: Infinity }
+  });
+
+  const cveQuery = useGetCveDetail(selectedCve ?? "", {
+    query: { enabled: !!selectedCve, queryKey: getGetCveDetailQueryKey(selectedCve ?? "") }
+  });
+
+  const pdfFilename = report
+    ? `osint-${report.domain}-${new Date(report.analyzedAt).toISOString().slice(0, 10)}.pdf`
+    : "osint-report.pdf";
+
+  const getRiskColor = (level: RiskScoreLevel | string) => {
+    switch (level) {
+      case 'critical': return 'text-red-900 bg-red-200 border-red-400';
+      case 'high':     return 'text-orange-900 bg-orange-200 border-orange-400';
+      case 'medium':   return 'text-yellow-900 bg-yellow-200 border-yellow-500';
+      case 'low':      return 'text-green-900 bg-green-200 border-green-400';
+      default: return 'text-gray-700 bg-gray-200 border-gray-400';
+    }
+  };
+
+  const getStatusIcon = (status: SecurityCheckStatus) => {
+    switch (status) {
+      case 'pass':    return <CheckCircle className="w-5 h-5 text-green-600" />;
+      case 'fail':    return <XCircle className="w-5 h-5 text-red-600" />;
+      case 'warning': return <AlertTriangle className="w-5 h-5 text-yellow-600" />;
+      default:        return <Shield className="w-5 h-5 text-muted-foreground" />;
+    }
+  };
+
+  const getSeverityColor = (severity: string) => {
+    switch (severity?.toUpperCase()) {
+      case 'CRITICAL': return 'bg-red-200 text-red-900 border-red-400';
+      case 'HIGH':     return 'bg-orange-200 text-orange-900 border-orange-400';
+      case 'MEDIUM':   return 'bg-yellow-200 text-yellow-900 border-yellow-500';
+      case 'LOW':      return 'bg-green-200 text-green-900 border-green-400';
+      default:         return 'bg-gray-200 text-gray-700 border-gray-400';
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-10 h-10 text-primary animate-spin mx-auto" />
+          <p className="font-mono text-muted-foreground">Rapor yükleniyor...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !report) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <AlertTriangle className="w-10 h-10 text-yellow-600 mx-auto" />
+          <p className="font-mono text-muted-foreground">Rapor bulunamadı.</p>
+          <Button variant="outline" onClick={() => setLocation("/")} className="font-mono">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Ana Sayfa
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground pb-20 print-ready">
+      {/* Top Nav */}
+      <div className="border-b border-border bg-card/50 backdrop-blur sticky top-0 z-50 no-print">
+        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+          <Button variant="ghost" size="sm" onClick={() => setLocation('/')} className="font-mono text-muted-foreground hover:text-primary">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            GERİ
+          </Button>
+          <div className="font-mono font-bold text-sm tracking-widest text-primary/80">
+            OSINT // DOMAIN REPORT
+          </div>
+          <PDFDownloadLink document={<ReportPDF report={report} />} fileName={pdfFilename} className="inline-flex">
+            {({ loading }) => (
+              <Button variant="outline" size="sm" disabled={loading} className="font-mono border-primary/30 hover:bg-primary/10 hover:text-primary disabled:opacity-50">
+                {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />BUILDING…</> : <><Download className="w-4 h-4 mr-2" />EXPORT PDF</>}
+              </Button>
+            )}
+          </PDFDownloadLink>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 pt-8 space-y-8">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-card>
+          <div className="space-y-2">
+            <div className="flex items-center space-x-3">
+              <h1 className="text-4xl md:text-5xl font-bold font-mono tracking-tight">{report.domain}</h1>
+              <Badge variant="outline" className={`uppercase font-bold tracking-widest px-3 py-1 ${getRiskColor(report.riskScore.level)}`}>
+                {report.riskScore.level} RISK
+              </Badge>
+            </div>
+            <p className="text-muted-foreground font-mono text-sm flex items-center">
+              <Activity className="w-4 h-4 mr-2" />
+              Analiz tarihi: {new Date(report.analyzedAt).toLocaleString()}
+            </p>
+            {report.shodanTags && report.shodanTags.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <Tag className="w-3 h-3 text-muted-foreground" />
+                {report.shodanTags.map((tag, i) => (
+                  <Badge key={i} variant="secondary" className="font-mono text-[10px] uppercase tracking-wider bg-primary/10 text-primary border border-primary/30">{tag}</Badge>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-4 bg-card border border-border p-4 rounded-lg">
+            <div className="text-right">
+              <div className="text-xs text-muted-foreground font-mono font-bold tracking-wider mb-1">OVERALL SCORE</div>
+              <div className="text-3xl font-bold font-mono leading-none">
+                <span className={report.riskScore.overall > 80 ? 'text-green-600' : report.riskScore.overall > 60 ? 'text-yellow-700' : 'text-red-600'}>
+                  {report.riskScore.overall}
+                </span>
+                <span className="text-muted-foreground text-xl">/100</span>
+              </div>
+            </div>
+            <div className="w-16 h-16 rounded-full border-4 flex items-center justify-center border-muted relative">
+              <Shield className="w-6 h-6 text-muted-foreground" />
+            </div>
+          </div>
+        </div>
+
+        <Tabs defaultValue="overview" className="w-full">
+          <TabsList className="bg-card border border-border h-12 w-full justify-start overflow-x-auto overflow-y-hidden rounded-none md:rounded-md no-print mb-6">
+            <TabsTrigger value="overview"       className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">OVERVIEW</TabsTrigger>
+            <TabsTrigger value="infrastructure" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">INFRASTRUCTURE</TabsTrigger>
+            <TabsTrigger value="dns"            className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">DNS RECORDS</TabsTrigger>
+            <TabsTrigger value="security"       className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">SECURITY CHECKS</TabsTrigger>
+            <TabsTrigger value="exposure"       className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">EXPOSURE</TabsTrigger>
+          </TabsList>
+
+          {/* ── OVERVIEW ── */}
+          <TabsContent value="overview" className="space-y-6 mt-0">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card className="bg-card border-border/50"><CardContent className="p-6"><Globe className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.subdomains.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Subdomains</div></CardContent></Card>
+              <Card className="bg-card border-border/50"><CardContent className="p-6"><Database className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.dnsRecords.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">DNS Records</div></CardContent></Card>
+              <Card className="bg-card border-border/50"><CardContent className="p-6"><Network className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.openPorts.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Open Ports</div></CardContent></Card>
+              <Card className="bg-card border-border/50"><CardContent className="p-6"><Mail className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.emailAddresses.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Exposed Emails</div></CardContent></Card>
+            </div>
+
+            {/* Subdomains */}
+            <Card className="border-border bg-card/50">
+              <CardHeader>
+                <CardTitle className="text-sm font-mono tracking-widest text-primary">SUBDOMAINS</CardTitle>
+                <CardDescription className="font-mono text-xs">Keşfedilen subdomain'ler ve IP adresleri</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {report.subdomains.length > 0 ? (
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead className="font-mono font-bold">Subdomain</TableHead>
+                          <TableHead className="font-mono font-bold">IP Address</TableHead>
+                          <TableHead className="font-mono font-bold">Kaynak</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {report.subdomains.map((sub, i) => (
+                          <TableRow key={i} className={`hover:bg-muted/30 ${(sub as any).status === 'inactive' ? 'opacity-60' : ''}`}>
+                            <TableCell className="font-mono font-medium text-primary/90">
+                              <div className="flex items-center gap-2">
+                                {sub.name}
+                                {(sub as any).status === 'inactive' && (
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200 text-gray-600 border border-gray-300">stale</span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-mono text-muted-foreground">
+                              {sub.ip || <span className="text-xs text-muted-foreground/60 italic">DNS çözümlenmedi</span>}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">Subdomain bulunamadı.</div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Host Info */}
+              <Card className="border-border bg-card/50">
+                <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center"><Server className="w-4 h-4 mr-2" />HOST INFORMATION</CardTitle></CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50"><span className="text-muted-foreground font-mono text-sm">IP</span><span className="col-span-2 font-mono text-sm">{report.ipAddress || 'Unknown'}</span></div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50"><span className="text-muted-foreground font-mono text-sm">Location</span><span className="col-span-2 font-mono text-sm">{report.city ? `${report.city}, ` : ''}{report.country || 'Unknown'}</span></div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50"><span className="text-muted-foreground font-mono text-sm">ISP</span><span className="col-span-2 font-mono text-sm">{report.isp || 'Unknown'}</span></div>
+                  <div className="grid grid-cols-3 gap-2 py-2"><span className="text-muted-foreground font-mono text-sm">ASN</span><span className="col-span-2 font-mono text-sm">{report.asn} {report.asnOrg ? `(${report.asnOrg})` : ''}</span></div>
+                </CardContent>
+              </Card>
+
+              {/* Risk Breakdown */}
+              <Card className="border-border bg-card/50">
+                <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center"><Activity className="w-4 h-4 mr-2" />RISK BREAKDOWN</CardTitle></CardHeader>
+                <CardContent className="space-y-4">
+                  {[
+                    { label: 'Network Security', val: report.riskScore.breakdown.networkSecurity },
+                    { label: 'DNS Security',     val: report.riskScore.breakdown.dnsSecurity },
+                    { label: 'Email Security',   val: report.riskScore.breakdown.emailSecurity },
+                    { label: 'SSL Security',     val: report.riskScore.breakdown.sslSecurity },
+                  ].map(({ label, val }) => (
+                    <div key={label}>
+                      <div className="flex justify-between font-mono text-xs mb-1"><span>{label}</span><span>{val}/100</span></div>
+                      <Progress value={val} className="h-2" />
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          {/* ── INFRASTRUCTURE ── */}
+          <TabsContent value="infrastructure" className="space-y-6 mt-0">
+            <Card className="border-border bg-card/50">
+              <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary">OPEN PORTS</CardTitle></CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {report.openPorts.map((port, i) => (
+                    <button key={i} onClick={() => setSelectedPort(selectedPort?.port === port.port ? null : port)}
+                      className={`text-left p-3 rounded border transition-colors ${selectedPort?.port === port.port ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-mono font-bold text-sm">{port.port}/{port.protocol || 'tcp'}</span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${port.risk === 'critical' ? 'bg-red-200 text-red-900' : port.risk === 'high' ? 'bg-orange-200 text-orange-900' : port.risk === 'medium' ? 'bg-yellow-200 text-yellow-900' : 'bg-green-200 text-green-900'}`}>
+                          {port.risk}
+                        </span>
+                      </div>
+                      <div className="font-mono text-xs text-muted-foreground">{port.service}</div>
+                      {port.version && <div className="font-mono text-xs text-primary/70 mt-1">{port.version}</div>}
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Technologies */}
+            {report.technologies && report.technologies.length > 0 && (
+              <Card className="border-border bg-card/50">
+                <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary">TECHNOLOGIES</CardTitle></CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2">
+                    {report.technologies.map((tech, i) => (
+                      <div key={i} className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-border bg-card font-mono text-xs">
+                        <span className="text-muted-foreground">{tech.category}:</span>
+                        <span className="text-primary font-medium">{tech.name}</span>
+                        <span className="text-muted-foreground/60">{tech.confidence}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* ── DNS RECORDS ── */}
+          <TabsContent value="dns" className="space-y-6 mt-0">
+            <Card className="border-border bg-card/50">
+              <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary">DNS RECORDS</CardTitle></CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto rounded-md border border-border">
+                  <Table>
+                    <TableHeader className="bg-muted/50">
+                      <TableRow>
+                        <TableHead className="font-mono font-bold">Type</TableHead>
+                        <TableHead className="font-mono font-bold">Value</TableHead>
+                        <TableHead className="font-mono font-bold">TTL</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {report.dnsRecords.map((rec, i) => (
+                        <TableRow key={i} className="hover:bg-muted/30">
+                          <TableCell><Badge variant="outline" className="font-mono text-xs border-primary/30 text-primary">{rec.type}</Badge></TableCell>
+                          <TableCell className="font-mono text-sm break-all">{rec.value}</TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">{rec.ttl ?? '-'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* ── SECURITY CHECKS ── */}
+          <TabsContent value="security" className="space-y-6 mt-0">
+            <div className="space-y-3">
+              {report.securityChecks.map((check, i) => (
+                <Card key={i} className={`border-border bg-card/50 ${check.status === 'fail' ? 'border-red-300/50' : check.status === 'warning' ? 'border-yellow-300/50' : ''}`}>
+                  <CardContent className="p-4 flex items-start gap-4">
+                    <div className="mt-0.5 shrink-0">{getStatusIcon(check.status)}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className="font-mono font-bold text-sm">{check.name}</span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase border ${getRiskColor(check.riskLevel)}`}>{check.riskLevel}</span>
+                      </div>
+                      <p className="font-mono text-xs text-muted-foreground">{check.description}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* ── EXPOSURE ── */}
+          <TabsContent value="exposure" className="space-y-6 mt-0">
+            <Card className="border-border bg-card/50">
+              <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center"><Mail className="w-4 h-4 mr-2" />EMAIL PATTERNS</CardTitle></CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {report.emailAddresses.map((email, i) => (
+                    <div key={i} className="flex items-center gap-2 p-2 rounded border border-border/50 bg-background font-mono text-xs">
+                      <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
+                      <span>{email}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Port detail sheet */}
+      <Sheet open={!!selectedPort} onOpenChange={() => setSelectedPort(null)}>
+        <SheetContent className="bg-card border-border">
+          <SheetHeader>
+            <SheetTitle className="font-mono">PORT {selectedPort?.port}/{selectedPort?.protocol || 'tcp'}</SheetTitle>
+            <SheetDescription className="font-mono text-xs">{selectedPort?.service}</SheetDescription>
+          </SheetHeader>
+          {selectedPort && (
+            <div className="mt-6 space-y-4 font-mono text-sm">
+              {selectedPort.version && <div><span className="text-muted-foreground">Version: </span>{selectedPort.version}</div>}
+              {selectedPort.banner && <div><span className="text-muted-foreground block mb-1">Banner:</span><pre className="text-xs bg-background p-3 rounded border border-border overflow-auto max-h-48">{selectedPort.banner}</pre></div>}
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

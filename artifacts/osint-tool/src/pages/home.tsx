@@ -146,7 +146,7 @@ export default function Home() {
                     {historyData.items.slice(0, 8).map((item) => (
                       <button
                         key={item.id}
-                        onClick={() => setLocation(`/report/${item.domain}`)}
+                        onClick={() => setLocation(`/report/id/${item.id}`)}
                         className="w-full flex items-center justify-between p-3 rounded bg-background border border-border hover:border-primary/50 transition-colors text-left group"
                         data-testid={`button-history-${item.id}`}
                       >
