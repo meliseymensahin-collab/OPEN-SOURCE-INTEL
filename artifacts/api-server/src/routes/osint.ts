@@ -102,11 +102,12 @@ router.post("/osint/analyze", async (req, res): Promise<void> => {
     }
 
     // Send email report — use provided email or fall back to NOTIFICATION_EMAIL env var
-    const emailTo = email || process.env.NOTIFICATION_EMAIL;
+    const emailTo = (email && email.trim()) || (process.env.NOTIFICATION_EMAIL && process.env.NOTIFICATION_EMAIL.trim()) || null;
+    req.log.info({ emailTo, hasApiKey: !!process.env.RESEND_API_KEY }, "Email decision after scan");
     if (emailTo) {
-      void sendScanReportEmail({ to: emailTo, report }).catch(err =>
-        req.log.warn({ err }, "Failed to send scan report email")
-      );
+      sendScanReportEmail({ to: emailTo, report })
+        .then(() => req.log.info({ emailTo }, "Scan report email sent OK"))
+        .catch(err => req.log.warn({ err, emailTo }, "Failed to send scan report email"));
     }
 
     res.json(AnalyzeDomainResponse.parse(report));
