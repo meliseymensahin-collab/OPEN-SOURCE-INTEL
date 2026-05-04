@@ -1,0 +1,46 @@
+Görev: Modern, kullanıcı dostu ve kapsamlı bir OSINT Alan Adı Analiz Aracı oluştur.
+
+Genel Konsept: Kullanıcı bir domain (örneğin: midyat.bel.tr) girdiğinde, arka planda çeşitli güvenlik ve altyapı taramaları yaparak sonuçları DNSDumpster tarzı temiz bir arayüzde raporlayan bir uygulama istiyorum.
+
+Temel Özellikler ve Modüller:
+
+Subdomain (Alt Alan Adı) Taraması: crt.sh (Sertifika şeffaflığı) ve pasif DNS verilerini kullanarak tüm alt alan adlarını listeleyen bir tablo oluştur.  
+
+DNS Kayıt Analizi: A, MX, NS, TXT kayıtlarını sorgula. Özellikle DMARC, SPF ve CAA kayıtlarının eksikliğini kontrol ederek "Güvenlik Riski" uyarısı ver.
+
+Teknoloji Tespiti (Tech Stack): Web sunucusu (Apache/Nginx), CMS, programlama dilleri ve SSL sertifika detaylarını (Let's Encrypt vb.) raporla.
+
+IP ve Lokasyon Bilgisi: Domainin çözümlendiği IP adresini, ASN bilgisini (ör. Turk Telekom AS9121) ve sunucu lokasyonunu göster.
+
+Güvenlik Puanlaması (Risk Matrix): Eksik DMARC veya açık portlar (21, 3306, 8080) gibi bulgulara dayanarak "Düşük, Orta, Yüksek" risk seviyelerini içeren bir özet tablo oluştur.
+
+Teknik Detaylar:
+
+Frontend: React veya Next.js kullanarak Dashboard tarzı bir arayüz yap. Lucide-React ikonları ve Tailwind CSS kullan.
+
+Backend: Node.js üzerinden dns, https modüllerini veya popüler OSINT API'lerini (Shodan, Whois, AbuseIPDB vb.) simüle et/bağla.
+
+Görselleştirme: DNSDumpster'daki gibi domainler arasındaki ilişkileri gösteren basit bir ağ grafiği (Canvas veya SVG) ekle.
+
+Önemli Not: Uygulama, raporlanan midyat.bel.tr örneğindeki gibi profesyonel bir "OSINT INVESTIGATION REPORT" yapısında çıktı verebilmeli ve tüm sonuçlar PDF olarak indirilebilir olmalı.  
+
+💡 Uygulamanın İçermesi Gereken Kritik Analizler
+
+Ödevinin "düzgün" ve profesyonel görünmesi için şu verileri uygulamanın sonuç ekranına eklediğinden emin olmalısın:
+
+Analiz Kategorisi	Önemli Detay	Açıklama
+E-Posta Güvenliği	DMARC Kaydı	Eksikse phishing saldırılarına karşı risklidir.
+Ağ Güvenliği	Açık Portlar	Port 21 (FTP) veya 3306 (MySQL) dışarıya açıksa "Kritik" uyarı ver.
+Altyapı	Shared Hosting	Aynı IP üzerinde başka hangi belediyelerin/sitelerin olduğunu belirt.
+OSINT	Personel İfşası	baskan@, info@ gibi standart e-posta kalıplarını listele.
+Uygulama Akışı Nasıl Olmalı?
+
+Giriş: Kullanıcı domaini yazar.
+
+Yükleme: "Subdomainler taranıyor...", "DNS kayıtları doğrulanıyor..." gibi dinamik mesajlar gösterilir.
+
+Sonuç: Bilgiler kategorize edilmiş kartlar (Cards) içinde sunulur.
+
+Grafik: DNS yapısını gösteren bir harita çizilir.
+
+Bu prompt ile Replit, sana hem kod yapısını kuracak hem de görsel olarak etkileyici bir OSINT aracı ortaya çıkaracaktır. Başarılar!

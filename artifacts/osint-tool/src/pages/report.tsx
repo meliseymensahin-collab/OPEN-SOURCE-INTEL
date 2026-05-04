@@ -1,0 +1,742 @@
+import { useEffect, useState, useRef } from "react";
+import { useRoute, useLocation } from "wouter";
+import { 
+  Shield, AlertTriangle, CheckCircle, XCircle, Download, 
+  Globe, Server, Database, Lock, Mail, Activity, 
+  ChevronRight, Network, ArrowLeft
+} from "lucide-react";
+import { 
+  useAnalyzeDomain, 
+  DomainReport,
+  SecurityCheckStatus,
+  RiskScoreLevel,
+  DomainReportOpenPortsItemRisk
+} from "@workspace/api-client-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+const SCAN_STEPS = [
+  "Initializing analysis engine...",
+  "Querying crt.sh for subdomains...",
+  "Resolving DNS records...",
+  "Checking autonomous system information...",
+  "Analyzing SSL certificate chain...",
+  "Scanning common open ports...",
+  "Fingerprinting technologies...",
+  "Searching OSINT sources for exposed emails...",
+  "Calculating risk score...",
+  "Generating final report..."
+];
+
+export default function Report() {
+  const [, params] = useRoute("/report/:domain");
+  const [, setLocation] = useLocation();
+  const domain = params?.domain ? decodeURIComponent(params.domain) : "";
+  
+  const [report, setReport] = useState<DomainReport | null>(null);
+  const [scanStep, setScanStep] = useState(0);
+  const analyzeDomain = useAnalyzeDomain();
+  
+  const hasFired = useRef(false);
+
+  useEffect(() => {
+    if (!domain) {
+      setLocation("/");
+      return;
+    }
+
+    if (!hasFired.current) {
+      hasFired.current = true;
+      analyzeDomain.mutate({ data: { domain } }, {
+        onSuccess: (data) => {
+          setReport(data);
+        },
+        onError: (err) => {
+          console.error("Analysis failed:", err);
+          // In a real app we might want to show an error state
+        }
+      });
+    }
+  }, [domain, analyzeDomain, setLocation]);
+
+  // Simulate scanning progress steps
+  useEffect(() => {
+    if (analyzeDomain.isPending) {
+      const interval = setInterval(() => {
+        setScanStep((prev) => {
+          if (prev < SCAN_STEPS.length - 1) return prev + 1;
+          return prev;
+        });
+      }, 1500); // Change step every 1.5s
+      return () => clearInterval(interval);
+    }
+  }, [analyzeDomain.isPending]);
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  if (analyzeDomain.isPending || !report) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
+        <div className="w-full max-w-xl space-y-8">
+          <div className="text-center space-y-4">
+            <div className="inline-flex p-4 rounded-full bg-primary/10 mb-4 scan-pulse">
+              <Activity className="w-12 h-12 text-primary animate-pulse" />
+            </div>
+            <h2 className="text-2xl font-bold font-mono glitch" data-text={`ANALYZING ${domain.toUpperCase()}`}>
+              ANALYZING {domain.toUpperCase()}
+            </h2>
+            <p className="text-muted-foreground font-mono animate-pulse">
+              {SCAN_STEPS[scanStep]}
+            </p>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-mono text-muted-foreground">
+              <span>PROGRESS</span>
+              <span>{Math.round(((scanStep + 1) / SCAN_STEPS.length) * 100)}%</span>
+            </div>
+            <Progress 
+              value={((scanStep + 1) / SCAN_STEPS.length) * 100} 
+              className="h-2 bg-primary/20"
+              // Add a custom class if needed to style the indicator
+            />
+          </div>
+          
+          <div className="bg-card border border-border p-4 rounded-md font-mono text-xs text-muted-foreground overflow-hidden">
+            <div className="opacity-50">] Target acquired: {domain}</div>
+            {Array.from({ length: scanStep + 1 }).map((_, i) => (
+              <div key={i} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                ] {SCAN_STEPS[i]} {i < scanStep ? "[DONE]" : "[IN_PROGRESS]"}
+              </div>
+            ))}
+            <div className="animate-pulse">_</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const getRiskColor = (level: RiskScoreLevel | string) => {
+    switch (level) {
+      case 'critical': return 'text-destructive bg-destructive/20 border-destructive/50';
+      case 'high': return 'text-orange-500 bg-orange-500/20 border-orange-500/50';
+      case 'medium': return 'text-amber-500 bg-amber-500/20 border-amber-500/50';
+      case 'low': return 'text-green-500 bg-green-500/20 border-green-500/50';
+      default: return 'text-muted-foreground bg-muted border-border';
+    }
+  };
+
+  const getStatusIcon = (status: SecurityCheckStatus) => {
+    switch (status) {
+      case 'pass': return <CheckCircle className="w-5 h-5 text-green-500" />;
+      case 'fail': return <XCircle className="w-5 h-5 text-destructive" />;
+      case 'warning': return <AlertTriangle className="w-5 h-5 text-amber-500" />;
+      default: return <Shield className="w-5 h-5 text-muted-foreground" />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground pb-20 print-ready">
+      {/* Top Nav (No print) */}
+      <div className="border-b border-border bg-card/50 backdrop-blur sticky top-0 z-50 no-print">
+        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+          <Button variant="ghost" size="sm" onClick={() => setLocation('/')} className="font-mono text-muted-foreground hover:text-primary">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            NEW SCAN
+          </Button>
+          <div className="font-mono font-bold text-sm tracking-widest text-primary/80">
+            OSINT // DOMAIN REPORT
+          </div>
+          <Button variant="outline" size="sm" onClick={handlePrint} className="font-mono border-primary/30 hover:bg-primary/10 hover:text-primary">
+            <Download className="w-4 h-4 mr-2" />
+            EXPORT PDF
+          </Button>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 pt-8 space-y-8">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-card>
+          <div className="space-y-2">
+            <div className="flex items-center space-x-3">
+              <h1 className="text-4xl md:text-5xl font-bold font-mono tracking-tight glitch" data-text={report.domain}>
+                {report.domain}
+              </h1>
+              <Badge variant="outline" className={`uppercase font-bold tracking-widest px-3 py-1 ${getRiskColor(report.riskScore.level)}`}>
+                {report.riskScore.level} RISK
+              </Badge>
+            </div>
+            <p className="text-muted-foreground font-mono text-sm flex items-center">
+              <Activity className="w-4 h-4 mr-2" />
+              Analyzed: {new Date(report.analyzedAt).toLocaleString()}
+            </p>
+          </div>
+          
+          <div className="flex items-center gap-4 bg-card border border-border p-4 rounded-lg">
+            <div className="text-right">
+              <div className="text-xs text-muted-foreground font-mono font-bold tracking-wider mb-1">OVERALL SCORE</div>
+              <div className="text-3xl font-bold font-mono leading-none">
+                <span className={
+                  report.riskScore.overall > 80 ? 'text-green-500' :
+                  report.riskScore.overall > 60 ? 'text-amber-500' : 'text-destructive'
+                }>{report.riskScore.overall}</span>
+                <span className="text-muted-foreground text-xl">/100</span>
+              </div>
+            </div>
+            <div className="w-16 h-16 rounded-full border-4 flex items-center justify-center border-muted relative">
+               {/* Just a simple visual indicator */}
+               <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-primary animate-spin" style={{ animationDuration: '3s' }}></div>
+               <Shield className="w-6 h-6 text-muted-foreground" />
+            </div>
+          </div>
+        </div>
+
+        {/* Print-only title */}
+        <div className="hidden print:block text-2xl font-bold mb-4 border-b pb-2">
+          OSINT Domain Analysis Report
+        </div>
+
+        <Tabs defaultValue="overview" className="w-full">
+          <TabsList className="bg-card border border-border h-12 w-full justify-start overflow-x-auto overflow-y-hidden rounded-none md:rounded-md no-print mb-6">
+            <TabsTrigger value="overview" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">OVERVIEW</TabsTrigger>
+            <TabsTrigger value="infrastructure" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">INFRASTRUCTURE</TabsTrigger>
+            <TabsTrigger value="dns" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">DNS RECORDS</TabsTrigger>
+            <TabsTrigger value="security" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">SECURITY CHECKS</TabsTrigger>
+            <TabsTrigger value="exposure" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">EXPOSURE</TabsTrigger>
+            <TabsTrigger value="graph" className="font-mono text-xs tracking-wider data-[state=active]:bg-primary/20 data-[state=active]:text-primary">NETWORK GRAPH</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-6 mt-0 print:block print:opacity-100">
+            {/* Quick Stats Grid */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card className="bg-card border-border/50" data-card>
+                <CardContent className="p-6">
+                  <Globe className="w-5 h-5 text-primary mb-2" />
+                  <div className="text-2xl font-bold font-mono">{report.subdomains.length}</div>
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Subdomains</div>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border/50" data-card>
+                <CardContent className="p-6">
+                  <Database className="w-5 h-5 text-primary mb-2" />
+                  <div className="text-2xl font-bold font-mono">{report.dnsRecords.length}</div>
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">DNS Records</div>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border/50" data-card>
+                <CardContent className="p-6">
+                  <Network className="w-5 h-5 text-primary mb-2" />
+                  <div className="text-2xl font-bold font-mono">{report.openPorts.length}</div>
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Open Ports</div>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border/50" data-card>
+                <CardContent className="p-6">
+                  <Mail className="w-5 h-5 text-primary mb-2" />
+                  <div className="text-2xl font-bold font-mono">{report.emailAddresses.length}</div>
+                  <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Exposed Emails</div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Host Info */}
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Server className="w-4 h-4 mr-2" />
+                    HOST INFORMATION
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">IP Address</span>
+                    <span className="col-span-2 font-mono text-sm">{report.ipAddress || 'Unknown'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">Location</span>
+                    <span className="col-span-2 font-mono text-sm">{report.city ? `${report.city}, ` : ''}{report.country || 'Unknown'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">ISP</span>
+                    <span className="col-span-2 font-mono text-sm">{report.isp || 'Unknown'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">ASN</span>
+                    <span className="col-span-2 font-mono text-sm">{report.asn} {report.asnOrg ? `(${report.asnOrg})` : ''}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 py-2">
+                    <span className="text-muted-foreground font-mono text-sm">Hosting</span>
+                    <span className="col-span-2 font-mono text-sm">{report.hostingType || 'Unknown'}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Risk Breakdown */}
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Activity className="w-4 h-4 mr-2" />
+                    RISK BREAKDOWN
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <div className="flex justify-between font-mono text-xs mb-1">
+                      <span>Network Security</span>
+                      <span>{report.riskScore.breakdown.networkSecurity}/100</span>
+                    </div>
+                    <Progress value={report.riskScore.breakdown.networkSecurity} className="h-2" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-mono text-xs mb-1">
+                      <span>DNS Security</span>
+                      <span>{report.riskScore.breakdown.dnsSecurity}/100</span>
+                    </div>
+                    <Progress value={report.riskScore.breakdown.dnsSecurity} className="h-2" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-mono text-xs mb-1">
+                      <span>Email Security</span>
+                      <span>{report.riskScore.breakdown.emailSecurity}/100</span>
+                    </div>
+                    <Progress value={report.riskScore.breakdown.emailSecurity} className="h-2" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-mono text-xs mb-1">
+                      <span>SSL Security</span>
+                      <span>{report.riskScore.breakdown.sslSecurity}/100</span>
+                    </div>
+                    <Progress value={report.riskScore.breakdown.sslSecurity} className="h-2" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="infrastructure" className="space-y-6 mt-0 print:block print:opacity-100">
+            <Card className="border-border bg-card/50" data-card>
+              <CardHeader>
+                <CardTitle className="text-sm font-mono tracking-widest text-primary">SUBDOMAINS</CardTitle>
+                <CardDescription className="font-mono text-xs">Discovered subdomains and their resolved IPs</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {report.subdomains.length > 0 ? (
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead className="font-mono font-bold">Subdomain</TableHead>
+                          <TableHead className="font-mono font-bold">IP Address</TableHead>
+                          <TableHead className="font-mono font-bold">Source</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {report.subdomains.map((sub, i) => (
+                          <TableRow key={i} className="hover:bg-muted/30">
+                            <TableCell className="font-mono font-medium text-primary/90">{sub.name}</TableCell>
+                            <TableCell className="font-mono text-muted-foreground">{sub.ip || '-'}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                              <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                    No subdomains discovered.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary">TECHNOLOGIES</CardTitle>
+                </CardHeader>
+                <CardContent>
+                   {report.technologies.length > 0 ? (
+                     <div className="space-y-4">
+                       {Array.from(new Set(report.technologies.map(t => t.category))).map(category => (
+                         <div key={category} className="space-y-2">
+                           <h4 className="font-mono text-xs text-muted-foreground uppercase tracking-wider">{category}</h4>
+                           <div className="flex flex-wrap gap-2">
+                             {report.technologies.filter(t => t.category === category).map((t, i) => (
+                               <Badge key={i} variant="secondary" className="font-mono bg-secondary/50 border border-secondary text-secondary-foreground hover:bg-secondary">
+                                 {t.name} {t.version && <span className="opacity-50 ml-1">v{t.version}</span>}
+                               </Badge>
+                             ))}
+                           </div>
+                         </div>
+                       ))}
+                     </div>
+                   ) : (
+                    <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                      No technologies fingerprinted.
+                    </div>
+                   )}
+                </CardContent>
+              </Card>
+
+              {report.ssl && (
+                <Card className="border-border bg-card/50" data-card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-mono tracking-widest text-primary">SSL/TLS CERTIFICATE</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                      <span className="text-muted-foreground font-mono text-sm">Issuer</span>
+                      <span className="col-span-2 font-mono text-sm">{report.ssl.issuer}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                      <span className="text-muted-foreground font-mono text-sm">Valid From</span>
+                      <span className="col-span-2 font-mono text-sm">{new Date(report.ssl.validFrom).toLocaleDateString()}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                      <span className="text-muted-foreground font-mono text-sm">Valid To</span>
+                      <span className="col-span-2 font-mono text-sm flex items-center">
+                        {new Date(report.ssl.validTo).toLocaleDateString()}
+                        {report.ssl.daysRemaining && (
+                          <Badge variant="outline" className={`ml-2 ${report.ssl.daysRemaining < 30 ? 'text-destructive border-destructive' : 'text-green-500 border-green-500'}`}>
+                            {report.ssl.daysRemaining} days left
+                          </Badge>
+                        )}
+                      </span>
+                    </div>
+                    {report.ssl.grade && (
+                      <div className="grid grid-cols-3 gap-2 py-2">
+                        <span className="text-muted-foreground font-mono text-sm">Grade</span>
+                        <span className="col-span-2 font-mono font-bold text-lg text-primary">{report.ssl.grade}</span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="dns" className="space-y-6 mt-0 print:block print:opacity-100">
+             <Card className="border-border bg-card/50" data-card>
+              <CardHeader>
+                <CardTitle className="text-sm font-mono tracking-widest text-primary">DNS RECORDS</CardTitle>
+                <CardDescription className="font-mono text-xs">Complete DNS resolution mapping</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {report.dnsRecords.length > 0 ? (
+                  <div className="space-y-6">
+                    {Array.from(new Set(report.dnsRecords.map(r => r.type))).sort().map(type => {
+                      const records = report.dnsRecords.filter(r => r.type === type);
+                      return (
+                        <div key={type} className="space-y-2">
+                          <h4 className="font-mono font-bold text-sm tracking-wider flex items-center">
+                            <span className="w-12 inline-block text-primary">{type}</span>
+                            <span className="text-muted-foreground text-xs font-normal">({records.length} records)</span>
+                          </h4>
+                          <div className="border border-border/50 rounded-md overflow-hidden">
+                            {records.map((r, i) => (
+                              <div key={i} className={`p-3 font-mono text-sm ${i !== records.length - 1 ? 'border-b border-border/50' : ''} bg-muted/20 break-all`}>
+                                {r.value}
+                                {r.ttl && <span className="ml-4 text-xs text-muted-foreground">TTL: {r.ttl}</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                    No DNS records found.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="security" className="space-y-6 mt-0 print:block print:opacity-100">
+            <Card className="border-border bg-card/50" data-card>
+              <CardHeader>
+                <CardTitle className="text-sm font-mono tracking-widest text-primary">SECURITY POSTURE CHECKS</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {report.securityChecks.map((check, i) => (
+                    <div key={i} className="flex p-4 border border-border/50 rounded-lg bg-card hover:border-primary/30 transition-colors">
+                      <div className="mr-4 mt-0.5">
+                        {getStatusIcon(check.status)}
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <div className="flex justify-between items-start">
+                          <h4 className="font-mono font-bold text-sm">{check.name}</h4>
+                          <Badge variant="outline" className={`text-[10px] uppercase ${getRiskColor(check.riskLevel)}`}>
+                            {check.riskLevel}
+                          </Badge>
+                        </div>
+                        <p className="text-xs font-mono text-muted-foreground leading-relaxed">
+                          {check.description}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="exposure" className="space-y-6 mt-0 print:block print:opacity-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary">OPEN PORTS</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {report.openPorts.length > 0 ? (
+                    <div className="overflow-x-auto rounded-md border border-border">
+                      <Table>
+                        <TableHeader className="bg-muted/50">
+                          <TableRow>
+                            <TableHead className="font-mono font-bold w-20">Port</TableHead>
+                            <TableHead className="font-mono font-bold">Service</TableHead>
+                            <TableHead className="font-mono font-bold text-right">Risk</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {report.openPorts.map((port, i) => (
+                            <TableRow key={i} className="hover:bg-muted/30">
+                              <TableCell className="font-mono font-medium">{port.port}</TableCell>
+                              <TableCell className="font-mono text-muted-foreground uppercase">{port.service}</TableCell>
+                              <TableCell className="text-right">
+                                <Badge variant="outline" className={`uppercase text-[10px] ${getRiskColor(port.risk)}`}>
+                                  {port.risk}
+                                </Badge>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                      No common open ports detected.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="space-y-6">
+                <Card className="border-border bg-card/50" data-card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                      <Mail className="w-4 h-4 mr-2" />
+                      EXPOSED EMAILS
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {report.emailAddresses.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {report.emailAddresses.map((email, i) => (
+                          <div key={i} className="px-3 py-1.5 bg-muted border border-border rounded font-mono text-sm">
+                            {email}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                        No exposed emails found in public sources.
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-border bg-card/50" data-card>
+                  <CardHeader>
+                    <CardTitle className="text-sm font-mono tracking-widest text-primary">SHARED HOSTING</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {report.sharedHosting.length > 0 ? (
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground font-mono mb-4">Other domains hosted on the same infrastructure:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {report.sharedHosting.map((domain, i) => (
+                            <Badge key={i} variant="outline" className="font-mono border-border/50 hover:border-primary/50 transition-colors">
+                              {domain}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
+                        No co-hosted domains detected.
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="graph" className="space-y-6 mt-0 print:block print:opacity-100">
+             <Card className="border-border bg-card/50 min-h-[500px] flex flex-col" data-card>
+              <CardHeader>
+                <CardTitle className="text-sm font-mono tracking-widest text-primary">NETWORK GRAPH</CardTitle>
+                <CardDescription className="font-mono text-xs">DNS and Infrastructure topology</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1 p-0 relative min-h-[500px] overflow-hidden bg-background/50 rounded-b-lg flex items-center justify-center border-t border-border">
+                {/* SVG Graph rendering */}
+                {report.graphNodes.length > 0 ? (
+                   <GraphVisualizer nodes={report.graphNodes} edges={report.graphEdges} />
+                ) : (
+                  <div className="text-muted-foreground font-mono text-sm">Insufficient data to build network graph</div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+// Simple force-directed graph-like visualizer using SVG
+function GraphVisualizer({ nodes, edges }: { nodes: any[], edges: any[] }) {
+  // Simple deterministic layout algorithm
+  // Center is domain. Subdomains orbit. IPs orbit subdomains.
+  
+  const width = 800;
+  const height = 500;
+  const cx = width / 2;
+  const cy = height / 2;
+  
+  // Basic categorization
+  const domainNode = nodes.find(n => n.type === 'domain');
+  const subdomainNodes = nodes.filter(n => n.type === 'subdomain');
+  const ipNodes = nodes.filter(n => n.type === 'ip');
+  const otherNodes = nodes.filter(n => n.type !== 'domain' && n.type !== 'subdomain' && n.type !== 'ip');
+  
+  const layoutNodes = new Map();
+  
+  if (domainNode) {
+    layoutNodes.set(domainNode.id, { ...domainNode, x: cx, y: cy });
+  }
+  
+  // Orbit 1: Subdomains
+  const r1 = 150;
+  subdomainNodes.forEach((node, i) => {
+    const angle = (i / Math.max(1, subdomainNodes.length)) * Math.PI * 2;
+    layoutNodes.set(node.id, { 
+      ...node, 
+      x: cx + Math.cos(angle) * r1, 
+      y: cy + Math.sin(angle) * r1 
+    });
+  });
+  
+  // Orbit 2: IPs & Others
+  const r2 = 250;
+  const outerNodes = [...ipNodes, ...otherNodes];
+  outerNodes.forEach((node, i) => {
+    // If it has a connection, try to place it near its parent, else distribute
+    const relatedEdge = edges.find(e => e.target === node.id || e.source === node.id);
+    let angle = (i / Math.max(1, outerNodes.length)) * Math.PI * 2;
+    
+    if (relatedEdge) {
+      const parentId = relatedEdge.source === node.id ? relatedEdge.target : relatedEdge.source;
+      const parent = layoutNodes.get(parentId);
+      if (parent) {
+        // Place near parent
+        const parentAngle = Math.atan2(parent.y - cy, parent.x - cx);
+        angle = parentAngle + (Math.random() - 0.5) * 0.5; // slight spread
+      }
+    }
+    
+    layoutNodes.set(node.id, { 
+      ...node, 
+      x: cx + Math.cos(angle) * r2, 
+      y: cy + Math.sin(angle) * r2 
+    });
+  });
+
+  const getNodeColor = (type: string) => {
+    switch(type) {
+      case 'domain': return 'hsl(var(--primary))';
+      case 'subdomain': return 'hsl(var(--primary) / 0.7)';
+      case 'ip': return 'hsl(var(--chart-2))';
+      case 'mx': return 'hsl(var(--chart-3))';
+      case 'ns': return 'hsl(var(--chart-5))';
+      default: return 'hsl(var(--muted-foreground))';
+    }
+  };
+
+  const layoutNodesArray = Array.from(layoutNodes.values());
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full p-4" preserveAspectRatio="xMidYMid meet">
+      {/* Edges */}
+      {edges.map((edge, i) => {
+        const source = layoutNodes.get(edge.source);
+        const target = layoutNodes.get(edge.target);
+        if (!source || !target) return null;
+        
+        return (
+          <g key={i}>
+            <line 
+              x1={source.x} y1={source.y} 
+              x2={target.x} y2={target.y} 
+              stroke="hsl(var(--border))" 
+              strokeWidth="1.5" 
+              opacity="0.6"
+            />
+            {edge.label && (
+              <text 
+                x={(source.x + target.x) / 2} 
+                y={(source.y + target.y) / 2 - 5} 
+                fill="hsl(var(--muted-foreground))" 
+                fontSize="10" 
+                fontFamily="monospace"
+                textAnchor="middle"
+              >
+                {edge.label}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      
+      {/* Nodes */}
+      {layoutNodesArray.map((node, i) => (
+        <g key={i} className="hover:opacity-80 transition-opacity cursor-pointer group">
+          <circle 
+            cx={node.x} cy={node.y} 
+            r={node.type === 'domain' ? 24 : node.type === 'subdomain' ? 16 : 12} 
+            fill="hsl(var(--background))"
+            stroke={getNodeColor(node.type)}
+            strokeWidth="3"
+            className="group-hover:stroke-white transition-colors"
+          />
+          <text 
+            x={node.x} y={node.y + (node.type === 'domain' ? 36 : 24)} 
+            fill="hsl(var(--foreground))" 
+            fontSize="10" 
+            fontFamily="monospace"
+            textAnchor="middle"
+            className="pointer-events-none drop-shadow-md"
+          >
+            {node.label}
+          </text>
+          {node.type === 'domain' && (
+            <Globe x={node.x - 10} y={node.y - 10} width="20" height="20" color={getNodeColor(node.type)} />
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}

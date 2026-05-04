@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: OSINT Domain Analysis API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: osint
+    description: OSINT domain analysis operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,109 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /osint/analyze:
+    post:
+      operationId: analyzeDomain
+      tags: [osint]
+      summary: Analyze a domain
+      description: Performs comprehensive OSINT analysis on a domain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeRequest"
+      responses:
+        "200":
+          description: Analysis results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainReport"
+        "400":
+          description: Invalid domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Analysis failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /osint/subdomains:
+    post:
+      operationId: getSubdomains
+      tags: [osint]
+      summary: Get subdomains via certificate transparency
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeRequest"
+      responses:
+        "200":
+          description: Subdomains list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubdomainsResponse"
+
+  /osint/dns:
+    post:
+      operationId: getDnsRecords
+      tags: [osint]
+      summary: Get DNS records for a domain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeRequest"
+      responses:
+        "200":
+          description: DNS records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DnsResponse"
+
+  /osint/ip-info:
+    post:
+      operationId: getIpInfo
+      tags: [osint]
+      summary: Get IP and geolocation info for a domain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeRequest"
+      responses:
+        "200":
+          description: IP information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IpInfoResponse"
+
+  /osint/history:
+    get:
+      operationId: getAnalysisHistory
+      tags: [osint]
+      summary: Get recent analysis history
+      responses:
+        "200":
+          description: Recent analyses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +139,340 @@ components:
       required:
         - status
 
+    AnalyzeRequest:
+      type: object
+      properties:
+        domain:
+          type: string
+          description: Domain to analyze (e.g. example.com)
+      required:
+        - domain
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message
+
+    DnsRecord:
+      type: object
+      properties:
+        type:
+          type: string
+        value:
+          type: string
+        ttl:
+          type: number
+      required:
+        - type
+        - value
+
+    SecurityCheck:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [pass, fail, warning, unknown]
+        description:
+          type: string
+        riskLevel:
+          type: string
+          enum: [low, medium, high, critical]
+      required:
+        - name
+        - status
+        - description
+        - riskLevel
+
+    Subdomain:
+      type: object
+      properties:
+        name:
+          type: string
+        ip:
+          type: string
+        source:
+          type: string
+        firstSeen:
+          type: string
+      required:
+        - name
+        - source
+
+    TechInfo:
+      type: object
+      properties:
+        category:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        confidence:
+          type: number
+      required:
+        - category
+        - name
+
+    SslInfo:
+      type: object
+      properties:
+        issuer:
+          type: string
+        validFrom:
+          type: string
+        validTo:
+          type: string
+        daysRemaining:
+          type: number
+        grade:
+          type: string
+      required:
+        - issuer
+        - validFrom
+        - validTo
+
+    RiskScore:
+      type: object
+      properties:
+        overall:
+          type: number
+        level:
+          type: string
+          enum: [low, medium, high, critical]
+        breakdown:
+          type: object
+          properties:
+            emailSecurity:
+              type: number
+            networkSecurity:
+              type: number
+            sslSecurity:
+              type: number
+            dnsSecurity:
+              type: number
+          required:
+            - emailSecurity
+            - networkSecurity
+            - sslSecurity
+            - dnsSecurity
+      required:
+        - overall
+        - level
+        - breakdown
+
+    GraphNode:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum: [domain, subdomain, ip, mx, ns]
+        ip:
+          type: string
+      required:
+        - id
+        - label
+        - type
+
+    GraphEdge:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        label:
+          type: string
+      required:
+        - source
+        - target
+
+    DomainReport:
+      type: object
+      properties:
+        domain:
+          type: string
+        analyzedAt:
+          type: string
+        ipAddress:
+          type: string
+        asn:
+          type: string
+        asnOrg:
+          type: string
+        country:
+          type: string
+        city:
+          type: string
+        isp:
+          type: string
+        hostingType:
+          type: string
+        dnsRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/DnsRecord"
+        subdomains:
+          type: array
+          items:
+            $ref: "#/components/schemas/Subdomain"
+        technologies:
+          type: array
+          items:
+            $ref: "#/components/schemas/TechInfo"
+        ssl:
+          $ref: "#/components/schemas/SslInfo"
+        securityChecks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCheck"
+        riskScore:
+          $ref: "#/components/schemas/RiskScore"
+        emailAddresses:
+          type: array
+          items:
+            type: string
+        openPorts:
+          type: array
+          items:
+            type: object
+            properties:
+              port:
+                type: number
+              service:
+                type: string
+              risk:
+                type: string
+                enum: [low, medium, high, critical]
+            required:
+              - port
+              - service
+              - risk
+        sharedHosting:
+          type: array
+          items:
+            type: string
+        graphNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphNode"
+        graphEdges:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphEdge"
+      required:
+        - domain
+        - analyzedAt
+        - dnsRecords
+        - subdomains
+        - technologies
+        - securityChecks
+        - riskScore
+        - emailAddresses
+        - openPorts
+        - sharedHosting
+        - graphNodes
+        - graphEdges
+
+    SubdomainsResponse:
+      type: object
+      properties:
+        domain:
+          type: string
+        subdomains:
+          type: array
+          items:
+            $ref: "#/components/schemas/Subdomain"
+        total:
+          type: number
+      required:
+        - domain
+        - subdomains
+        - total
+
+    DnsResponse:
+      type: object
+      properties:
+        domain:
+          type: string
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/DnsRecord"
+        securityChecks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCheck"
+      required:
+        - domain
+        - records
+        - securityChecks
+
+    IpInfoResponse:
+      type: object
+      properties:
+        domain:
+          type: string
+        ipAddress:
+          type: string
+        asn:
+          type: string
+        asnOrg:
+          type: string
+        country:
+          type: string
+        city:
+          type: string
+        isp:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+      required:
+        - domain
+        - ipAddress
+
+    HistoryItem:
+      type: object
+      properties:
+        id:
+          type: number
+        domain:
+          type: string
+        analyzedAt:
+          type: string
+        riskLevel:
+          type: string
+        overallScore:
+          type: number
+      required:
+        - id
+        - domain
+        - analyzedAt
+        - riskLevel
+        - overallScore
+
+    HistoryResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryItem"
+        total:
+          type: number
+      required:
+        - items
+        - total
