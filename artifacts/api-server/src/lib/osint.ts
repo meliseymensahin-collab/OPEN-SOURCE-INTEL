@@ -527,13 +527,87 @@ async function fetchSubdomainsFromRapidDNS(domain: string): Promise<Subdomain[]>
   }
 }
 
+async function fetchSubdomainsFromUrlScan(domain: string): Promise<Subdomain[]> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(
+        `https://urlscan.io/api/v1/search/?q=domain:${domain}&size=200`,
+        { signal: controller.signal, headers: { "User-Agent": "osint-tool/1.0" } }
+      );
+      if (!res.ok) return [];
+      const data = await res.json() as { results?: Array<{ page?: { domain?: string } }> };
+      if (!data.results) return [];
+      const seen = new Set<string>();
+      const results: Subdomain[] = [];
+      for (const item of data.results) {
+        const name = (item.page?.domain ?? "").trim().toLowerCase();
+        if (name && name.endsWith(`.${domain}`) && !seen.has(name)) {
+          seen.add(name);
+          results.push({ name, source: "urlscan" });
+        }
+      }
+      return results.slice(0, 80);
+    } finally { clearTimeout(timer); }
+  } catch (err) {
+    logger.warn({ err, domain }, "urlscan subdomain lookup failed");
+    return [];
+  }
+}
+
+const COMMON_SUBDOMAINS = [
+  "www","mail","webmail","smtp","pop","imap","ftp","sftp","ns1","ns2","ns3","dns","dns1","dns2",
+  "vpn","remote","rdp","api","app","apps","dev","staging","test","beta","demo","admin","panel",
+  "cpanel","whm","portal","dashboard","login","secure","auth","sso","intranet","internal",
+  "blog","shop","store","pay","payment","owa","exchange","m","mobile","static","cdn","media",
+  "img","images","assets","upload","download","files","backup","git","gitlab","github","jira",
+  "confluence","wiki","docs","help","support","ticket","crm","erp","cloud","hosting","server",
+  "host","mx","smtp2","mail2","email","newsletter","list","news","forum","chat","video","meet",
+  "conference","monitor","nagios","grafana","kibana","elastic","jenkins","ci","deploy","status",
+  "health","ping","api2","v1","v2","old","new","staging2","uat","qa","prod","production",
+];
+
+async function bruteforceSubdomains(domain: string): Promise<Subdomain[]> {
+  const results: Subdomain[] = [];
+  const concurrency = 20;
+  const names = COMMON_SUBDOMAINS.map(s => `${s}.${domain}`);
+
+  for (let i = 0; i < names.length; i += concurrency) {
+    const batch = names.slice(i, i + concurrency);
+    const resolved = await Promise.allSettled(
+      batch.map(async (fqdn) => {
+        try {
+          await dns.resolve4(fqdn);
+          return fqdn;
+        } catch {
+          try {
+            await dns.resolve6(fqdn);
+            return fqdn;
+          } catch {
+            return null;
+          }
+        }
+      })
+    );
+    for (const r of resolved) {
+      if (r.status === "fulfilled" && r.value) {
+        results.push({ name: r.value, source: "bruteforce" });
+      }
+    }
+  }
+  return results;
+}
+
 async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
-  const [crtSh, hackerTarget, otx, anubis, rapidDns] = await Promise.allSettled([
+  const [crtSh, hackerTarget, otx, anubis, rapidDns, urlScan, bruteforce] = await Promise.allSettled([
     fetchSubdomainsFromCrtSh(domain),
     fetchSubdomainsFromHackerTarget(domain),
     fetchSubdomainsFromOTX(domain),
     fetchSubdomainsFromAnubis(domain),
     fetchSubdomainsFromRapidDNS(domain),
+    fetchSubdomainsFromUrlScan(domain),
+    bruteforceSubdomains(domain),
   ]);
 
   const seen = new Set<string>();
@@ -550,9 +624,16 @@ async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
   if (otx.status === "fulfilled")          addAll(otx.value);
   if (anubis.status === "fulfilled")       addAll(anubis.value);
   if (rapidDns.status === "fulfilled")     addAll(rapidDns.value);
+  if (urlScan.status === "fulfilled")      addAll(urlScan.value);
+  if (bruteforce.status === "fulfilled")   addAll(bruteforce.value);
 
-  logger.info({ domain, total: merged.length, crtSh: crtSh.status, hackerTarget: hackerTarget.status, otx: otx.status, anubis: anubis.status, rapidDns: rapidDns.status }, "Subdomain discovery complete");
-  return merged.slice(0, 150);
+  logger.info({
+    domain, total: merged.length,
+    crtSh: crtSh.status, hackerTarget: hackerTarget.status, otx: otx.status,
+    anubis: anubis.status, rapidDns: rapidDns.status, urlScan: urlScan.status,
+    bruteforce: bruteforce.status === "fulfilled" ? bruteforce.value.length : "rejected",
+  }, "Subdomain discovery complete");
+  return merged.slice(0, 200);
 }
 
 async function resolveDnsRecords(domain: string): Promise<DnsRecord[]> {
