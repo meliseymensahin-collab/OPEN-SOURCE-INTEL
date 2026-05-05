@@ -184,24 +184,26 @@ export default function ReportById() {
           <TabsContent value="overview" className="space-y-6 mt-0">
 
             {/* Website Screenshot */}
-            {report.screenshotUrl && (
-              <Card className="border-border bg-card/50 overflow-hidden">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
-                    <Camera className="w-4 h-4 mr-2" />
-                    SITE PREVIEW
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <ScreenshotPreview url={report.screenshotUrl} domain={report.domain} height={200}>
-                    <a href={`https://${report.domain}`} target="_blank" rel="noopener noreferrer"
-                      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 text-white font-mono text-xs transition-colors">
-                      <ExternalLink className="w-3 h-3" />Visit Site
-                    </a>
-                  </ScreenshotPreview>
-                </CardContent>
-              </Card>
-            )}
+            <Card className="border-border bg-card/50 overflow-hidden">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                  <Camera className="w-4 h-4 mr-2" />
+                  SITE PREVIEW
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScreenshotPreview
+                  url={report.screenshotUrl || `https://image.thum.io/get/https://${report.domain}`}
+                  domain={report.domain}
+                  height={200}
+                >
+                  <a href={`https://${report.domain}`} target="_blank" rel="noopener noreferrer"
+                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 text-white font-mono text-xs transition-colors">
+                    <ExternalLink className="w-3 h-3" />Visit Site
+                  </a>
+                </ScreenshotPreview>
+              </CardContent>
+            </Card>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="bg-card border-border/50"><CardContent className="p-6"><Globe className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.subdomains.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Subdomains</div></CardContent></Card>
