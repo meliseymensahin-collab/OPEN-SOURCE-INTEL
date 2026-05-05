@@ -1,7 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, analysesTable, scheduledScansTable, scanAlertsTable } from "@workspace/db";
 import { desc, eq, and, lte } from "drizzle-orm";
-import { domainToASCII } from "node:url";
 import {
   AnalyzeDomainBody,
   AnalyzeDomainResponse,
@@ -25,13 +24,16 @@ import dns from "node:dns/promises";
 
 const router: IRouter = Router();
 
+const TURKISH_MAP: Record<string, string> = {
+  "ğ": "g", "ş": "s", "ı": "i", "ç": "c", "ö": "o", "ü": "u",
+  "â": "a", "î": "i", "û": "u", "é": "e", "è": "e", "ñ": "n",
+};
+
 function normalizeDomain(raw: string): string {
-  try {
-    const ascii = domainToASCII(raw.trim().toLowerCase().replace(/^https?:\/\//i, ""));
-    return ascii && ascii !== "" ? ascii : raw.trim().toLowerCase();
-  } catch {
-    return raw.trim().toLowerCase();
-  }
+  const cleaned = raw.trim().toLowerCase().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  // Transliterate Turkish/accented chars to ASCII equivalents
+  const transliterated = cleaned.replace(/[^\x00-\x7F]/g, (ch) => TURKISH_MAP[ch] ?? "");
+  return transliterated || cleaned;
 }
 
 function isValidDomain(domain: string): boolean {
