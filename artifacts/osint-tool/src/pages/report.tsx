@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
+import { SecurityRadar } from "@/components/SecurityRadar";
 import { 
   useAnalyzeDomain,
   useGetCveDetail,
@@ -291,6 +292,23 @@ export default function Report() {
                 VISIT SITE
               </a>
             </div>
+
+            {/* Security Radar */}
+            <Card className="border-border bg-card/50" data-card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center gap-2">
+                  <Shield className="w-4 h-4" />
+                  SECURITY POSTURE
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <SecurityRadar
+                  overall={report.riskScore.overall}
+                  level={report.riskScore.level}
+                  breakdown={report.riskScore.breakdown}
+                />
+              </CardContent>
+            </Card>
 
             {/* Quick Stats Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

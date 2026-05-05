@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
+import { SecurityRadar } from "@/components/SecurityRadar";
 import {
   useGetAnalysisById,
   getGetAnalysisByIdQueryKey,
@@ -194,6 +195,23 @@ export default function ReportById() {
                 VISIT SITE
               </a>
             </div>
+
+            {/* Security Radar */}
+            <Card className="border-border bg-card/50">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center gap-2">
+                  <Shield className="w-4 h-4" />
+                  SECURITY POSTURE
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <SecurityRadar
+                  overall={report.riskScore.overall}
+                  level={report.riskScore.level}
+                  breakdown={report.riskScore.breakdown}
+                />
+              </CardContent>
+            </Card>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="bg-card border-border/50"><CardContent className="p-6"><Globe className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.subdomains.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Subdomains</div></CardContent></Card>
