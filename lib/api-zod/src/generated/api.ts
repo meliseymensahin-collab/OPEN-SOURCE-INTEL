@@ -120,6 +120,48 @@ export const AnalyzeDomainResponse = zod.object({
   ),
   vulns: zod.array(zod.string()).optional(),
   shodanTags: zod.array(zod.string()).optional(),
+  screenshotUrl: zod.string().optional(),
+  httpSecurityHeaders: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        present: zod.boolean(),
+        value: zod.string().optional(),
+        description: zod.string(),
+        severity: zod.enum(["low", "medium", "high"]),
+      }),
+    )
+    .optional(),
+  cloudInfrastructure: zod
+    .array(
+      zod.object({
+        provider: zod.string(),
+        service: zod.string(),
+        evidence: zod.string(),
+      }),
+    )
+    .optional(),
+  emailBreaches: zod
+    .array(
+      zod.object({
+        email: zod.string(),
+        breachCount: zod.number(),
+        breachNames: zod.array(zod.string()).optional(),
+        checked: zod.boolean(),
+      }),
+    )
+    .optional(),
+  scoreBreakdown: zod
+    .array(
+      zod.object({
+        category: zod.string(),
+        item: zod.string(),
+        points: zod.number(),
+        maxPoints: zod.number(),
+        status: zod.enum(["pass", "fail", "partial"]),
+      }),
+    )
+    .optional(),
 });
 
 /**
@@ -320,6 +362,48 @@ export const GetAnalysisByIdResponse = zod.object({
   ),
   vulns: zod.array(zod.string()).optional(),
   shodanTags: zod.array(zod.string()).optional(),
+  screenshotUrl: zod.string().optional(),
+  httpSecurityHeaders: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        present: zod.boolean(),
+        value: zod.string().optional(),
+        description: zod.string(),
+        severity: zod.enum(["low", "medium", "high"]),
+      }),
+    )
+    .optional(),
+  cloudInfrastructure: zod
+    .array(
+      zod.object({
+        provider: zod.string(),
+        service: zod.string(),
+        evidence: zod.string(),
+      }),
+    )
+    .optional(),
+  emailBreaches: zod
+    .array(
+      zod.object({
+        email: zod.string(),
+        breachCount: zod.number(),
+        breachNames: zod.array(zod.string()).optional(),
+        checked: zod.boolean(),
+      }),
+    )
+    .optional(),
+  scoreBreakdown: zod
+    .array(
+      zod.object({
+        category: zod.string(),
+        item: zod.string(),
+        points: zod.number(),
+        maxPoints: zod.number(),
+        status: zod.enum(["pass", "fail", "partial"]),
+      }),
+    )
+    .optional(),
 });
 
 /**

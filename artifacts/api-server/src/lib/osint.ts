@@ -49,6 +49,35 @@ export interface RiskScore {
   };
 }
 
+export interface HttpSecurityHeader {
+  name: string;
+  present: boolean;
+  value?: string;
+  description: string;
+  severity: "low" | "medium" | "high";
+}
+
+export interface CloudService {
+  provider: string;
+  service: string;
+  evidence: string;
+}
+
+export interface EmailBreach {
+  email: string;
+  breachCount: number;
+  breachNames?: string[];
+  checked: boolean;
+}
+
+export interface ScoreBreakdownItem {
+  category: string;
+  item: string;
+  points: number;
+  maxPoints: number;
+  status: "pass" | "fail" | "partial";
+}
+
 export interface GraphNode {
   id: string;
   label: string;
@@ -95,6 +124,11 @@ export interface DomainReport {
   graphEdges: GraphEdge[];
   vulns?: string[];
   shodanTags?: string[];
+  screenshotUrl?: string;
+  httpSecurityHeaders?: HttpSecurityHeader[];
+  cloudInfrastructure?: CloudService[];
+  emailBreaches?: EmailBreach[];
+  scoreBreakdown?: ScoreBreakdownItem[];
 }
 
 // ─── Shodan ──────────────────────────────────────────────────────────────────
@@ -748,15 +782,239 @@ async function fetchSubdomains(domain: string): Promise<Subdomain[]> {
 async function resolveDnsRecords(domain: string): Promise<DnsRecord[]> {
   const records: DnsRecord[] = [];
 
-  try { const r = await dns.resolve4(domain);  r.forEach(v => records.push({ type: "A",    value: v })); } catch {}
-  try { const r = await dns.resolve6(domain);  r.forEach(v => records.push({ type: "AAAA", value: v })); } catch {}
-  try { const r = await dns.resolveMx(domain); r.forEach(v => records.push({ type: "MX",   value: `${v.priority} ${v.exchange}` })); } catch {}
-  try { const r = await dns.resolveNs(domain); r.forEach(v => records.push({ type: "NS",   value: v })); } catch {}
-  try { const r = await dns.resolveTxt(domain);r.forEach(v => records.push({ type: "TXT",  value: v.join("") })); } catch {}
+  try { const r = await dns.resolve4(domain);  r.forEach(v => records.push({ type: "A",     value: v })); } catch {}
+  try { const r = await dns.resolve6(domain);  r.forEach(v => records.push({ type: "AAAA",  value: v })); } catch {}
+  try { const r = await dns.resolveMx(domain); r.forEach(v => records.push({ type: "MX",    value: `${v.priority} ${v.exchange}` })); } catch {}
+  try { const r = await dns.resolveNs(domain); r.forEach(v => records.push({ type: "NS",    value: v })); } catch {}
+  try { const r = await dns.resolveTxt(domain);r.forEach(v => records.push({ type: "TXT",   value: v.join("") })); } catch {}
   try { const r = await dns.resolveTxt(`_dmarc.${domain}`); r.forEach(v => records.push({ type: "DMARC", value: v.join("") })); } catch {}
-  try { const r = await dns.resolveCaa(domain); r.forEach(v => records.push({ type: "CAA", value: `${v.critical} ${v.issue || v.issuewild || ""}` })); } catch {}
+  try { const r = await dns.resolveCaa(domain); r.forEach(v => records.push({ type: "CAA",  value: `${v.critical} ${v.issue || v.issuewild || ""}` })); } catch {}
+  try { const r = await dns.resolveCname(domain); r.forEach(v => records.push({ type: "CNAME", value: v })); } catch {}
 
   return records;
+}
+
+// ─── HTTP Security Headers ────────────────────────────────────────────────────
+
+async function getHttpSecurityHeaders(domain: string): Promise<HttpSecurityHeader[]> {
+  const HEADER_DEFS: { name: string; key: string; description: string; severity: HttpSecurityHeader["severity"] }[] = [
+    { name: "Content-Security-Policy",  key: "content-security-policy",  description: "Prevents XSS and data injection attacks by whitelisting content sources.", severity: "high"   },
+    { name: "Strict-Transport-Security",key: "strict-transport-security", description: "Forces HTTPS connections (HSTS) — prevents protocol downgrade attacks.",      severity: "high"   },
+    { name: "X-Frame-Options",          key: "x-frame-options",           description: "Prevents clickjacking by controlling iframe embedding of the page.",          severity: "medium" },
+    { name: "X-Content-Type-Options",   key: "x-content-type-options",    description: "Prevents MIME-type sniffing attacks.",                                        severity: "medium" },
+    { name: "Referrer-Policy",          key: "referrer-policy",           description: "Controls how much referrer information is sent with requests.",                severity: "low"    },
+    { name: "Permissions-Policy",       key: "permissions-policy",        description: "Controls which browser features and APIs can be used.",                       severity: "low"    },
+  ];
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    let res: Response | undefined;
+    try {
+      res = await fetch(`https://${domain}`, { method: "HEAD", signal: controller.signal, redirect: "follow" });
+    } catch {
+      try { res = await fetch(`http://${domain}`, { method: "HEAD", signal: controller.signal, redirect: "follow" }); } catch {}
+    }
+    clearTimeout(timer);
+    if (!res) return [];
+    return HEADER_DEFS.map(h => ({
+      name: h.name, present: res!.headers.has(h.key),
+      value: res!.headers.get(h.key) ?? undefined,
+      description: h.description, severity: h.severity,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ─── HTTP-based technology fingerprinting ────────────────────────────────────
+
+async function detectTechnologiesFromHttp(domain: string): Promise<TechInfo[]> {
+  const techs: TechInfo[] = [];
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let res: Response | undefined;
+    try {
+      res = await fetch(`https://${domain}`, { signal: controller.signal, redirect: "follow" });
+    } catch {
+      try { res = await fetch(`http://${domain}`, { signal: controller.signal, redirect: "follow" }); } catch {}
+    }
+    clearTimeout(timer);
+    if (!res) return techs;
+
+    const server    = res.headers.get("server")       ?? "";
+    const poweredBy = res.headers.get("x-powered-by") ?? "";
+    const cookie    = res.headers.get("set-cookie")   ?? "";
+    const body      = await res.text().catch(() => "");
+
+    // Web server
+    const nginxM = server.match(/nginx\/?(\S+)?/i);
+    if (nginxM) techs.push({ category: "Web Server", name: "Nginx", version: nginxM[1] || undefined, confidence: 99 });
+    const apacheM = server.match(/apache\/?(\S+)?/i);
+    if (apacheM) techs.push({ category: "Web Server", name: "Apache", version: apacheM[1] || undefined, confidence: 99 });
+    const iisM = server.match(/microsoft-iis\/?(\S+)?/i);
+    if (iisM) techs.push({ category: "Web Server", name: "IIS", version: iisM[1] || undefined, confidence: 99 });
+    if (/litespeed/i.test(server)) techs.push({ category: "Web Server", name: "LiteSpeed", confidence: 99 });
+    if (/openresty/i.test(server)) techs.push({ category: "Web Server", name: "OpenResty", confidence: 99 });
+    if (/cloudflare/i.test(server)) techs.push({ category: "Web Server", name: "Cloudflare", confidence: 99 });
+    if (/gunicorn/i.test(server)) techs.push({ category: "Web Server", name: "Gunicorn", confidence: 99 });
+
+    // Backend language
+    const phpM = poweredBy.match(/php\/?(\S+)?/i);
+    if (phpM) techs.push({ category: "Backend Language", name: "PHP", version: phpM[1] || undefined, confidence: 99 });
+    if (/asp\.net/i.test(poweredBy)) {
+      const v = res.headers.get("x-aspnet-version") ?? "";
+      techs.push({ category: "Backend Framework", name: "ASP.NET", version: v || undefined, confidence: 99 });
+    }
+    if (/express/i.test(poweredBy)) techs.push({ category: "Backend Framework", name: "Express", confidence: 90 });
+
+    // CMS
+    if (body.includes("wp-content/") || body.includes("wp-includes/")) {
+      const wpV = body.match(/ver=(\d+\.\d+[.\d]*)/)?.[1];
+      techs.push({ category: "CMS", name: "WordPress", version: wpV, confidence: 95 });
+    }
+    if (body.includes("/components/com_") || body.includes("Joomla")) techs.push({ category: "CMS", name: "Joomla", confidence: 90 });
+    if (body.includes("sites/default/files") || body.includes("Drupal.settings")) techs.push({ category: "CMS", name: "Drupal", confidence: 90 });
+
+    // JS Frameworks
+    if (body.includes("__NEXT_DATA__") || body.includes("/_next/")) techs.push({ category: "Frontend Framework", name: "Next.js", confidence: 95 });
+    if (body.includes("__nuxt") || body.includes("__NUXT_")) techs.push({ category: "Frontend Framework", name: "Nuxt.js", confidence: 90 });
+    if (body.includes("data-reactroot") || body.includes("__REACT_")) techs.push({ category: "Frontend Framework", name: "React", confidence: 80 });
+    if (/ng-version|angular/i.test(body)) techs.push({ category: "Frontend Framework", name: "Angular", confidence: 75 });
+    if (body.includes("data-v-") || body.includes("__vue__")) techs.push({ category: "Frontend Framework", name: "Vue.js", confidence: 80 });
+
+    // Libraries & tools
+    const jqM = body.match(/jquery[.\-\/](\d+\.\d+[.\d]*)/i);
+    if (jqM || body.includes("jquery.min.js")) techs.push({ category: "JavaScript Library", name: "jQuery", version: jqM?.[1], confidence: 90 });
+    if (body.includes("bootstrap")) techs.push({ category: "CSS Framework", name: "Bootstrap", confidence: 80 });
+    if (body.includes("tailwind")) techs.push({ category: "CSS Framework", name: "Tailwind CSS", confidence: 80 });
+    if (body.includes("google-analytics.com") || body.includes("gtag(")) techs.push({ category: "Analytics", name: "Google Analytics", confidence: 90 });
+    if (body.includes("woocommerce")) techs.push({ category: "E-Commerce", name: "WooCommerce", confidence: 95 });
+    if (body.includes("csrfmiddlewaretoken")) techs.push({ category: "Backend Framework", name: "Django", confidence: 80 });
+    if (cookie.includes("laravel_session") || body.includes("Laravel")) techs.push({ category: "Backend Framework", name: "Laravel", confidence: 85 });
+  } catch { /* silent */ }
+  return techs;
+}
+
+// ─── Cloud infrastructure detection from DNS ─────────────────────────────────
+
+function detectCloudInfrastructure(dnsRecords: DnsRecord[]): CloudService[] {
+  const services: CloudService[] = [];
+  const seen = new Set<string>();
+  const add = (provider: string, service: string, evidence: string) => {
+    const k = `${provider}:${service}`;
+    if (!seen.has(k)) { seen.add(k); services.push({ provider, service, evidence }); }
+  };
+
+  const CNAME_MAP: [RegExp, string, string][] = [
+    [/cloudflare/i,           "Cloudflare",       "CDN / DDoS Protection"],
+    [/cloudfront\.net/i,      "AWS",              "CloudFront CDN"],
+    [/elb\.amazonaws\.com/i,  "AWS",              "Elastic Load Balancer"],
+    [/amazonaws\.com/i,       "AWS",              "Cloud Infrastructure"],
+    [/azurewebsites\.net/i,   "Microsoft Azure",  "App Service"],
+    [/cloudapp\.azure\.com/i, "Microsoft Azure",  "Cloud App"],
+    [/azure\.com/i,           "Microsoft Azure",  "Azure Service"],
+    [/appspot\.com/i,         "Google Cloud",     "App Engine"],
+    [/googleusercontent\.com/i,"Google Cloud",    "Cloud Storage/Run"],
+    [/googleapis\.com/i,      "Google Cloud",     "API/Service"],
+    [/fastly\.net/i,          "Fastly",           "CDN"],
+    [/akamaiedge\.net/i,      "Akamai",           "CDN"],
+    [/akamaized\.net/i,       "Akamai",           "Media CDN"],
+    [/vercel\.app/i,          "Vercel",           "Edge Hosting"],
+    [/netlify\.app/i,         "Netlify",          "Serverless Hosting"],
+    [/heroku/i,               "Heroku",           "Cloud Platform"],
+    [/github\.io/i,           "GitHub",           "GitHub Pages"],
+    [/digitalocean/i,         "DigitalOcean",     "Cloud VPS"],
+    [/wpengine/i,             "WP Engine",        "Managed WordPress"],
+    [/sucuri\.net/i,          "Sucuri",           "WAF / CDN"],
+  ];
+
+  for (const r of dnsRecords) {
+    if (r.type === "CNAME" || r.type === "NS" || r.type === "MX") {
+      for (const [pat, provider, service] of CNAME_MAP) {
+        if (pat.test(r.value)) add(provider, service, `${r.type}: ${r.value}`);
+      }
+    }
+    if (r.type === "A") {
+      // Cloudflare IP ranges: 104.16-31.x.x, 172.64-67.x.x, 198.41.x.x
+      if (/^104\.1[6-9]\.|^104\.2[0-9]\.|^104\.3[01]\./.test(r.value) ||
+          /^172\.6[4-7]\./.test(r.value) || /^198\.41\./.test(r.value))
+        add("Cloudflare", "CDN / DDoS Protection", `A: ${r.value}`);
+    }
+  }
+  return services;
+}
+
+// ─── HIBP breach check ────────────────────────────────────────────────────────
+
+async function checkEmailBreaches(emails: string[]): Promise<EmailBreach[]> {
+  const key = process.env.HIBP_API_KEY;
+  if (!key) return emails.map(e => ({ email: e, breachCount: 0, checked: false }));
+
+  const results: EmailBreach[] = [];
+  for (const email of emails.slice(0, 6)) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(
+        `https://haveibeenpwned.com/api/v3/breachedaccount/${encodeURIComponent(email)}`,
+        { headers: { "hibp-api-key": key, "user-agent": "OSINTDomainAnalyzer/1.0" }, signal: controller.signal }
+      );
+      clearTimeout(timer);
+      if (res.status === 200) {
+        const data = await res.json() as Array<{ Name: string }>;
+        results.push({ email, breachCount: data.length, breachNames: data.slice(0, 5).map(b => b.Name), checked: true });
+      } else if (res.status === 404) {
+        results.push({ email, breachCount: 0, checked: true });
+      } else {
+        results.push({ email, breachCount: 0, checked: false });
+      }
+      await new Promise(r => setTimeout(r, 1600)); // HIBP: 1 req/1.5s
+    } catch {
+      results.push({ email, breachCount: 0, checked: false });
+    }
+  }
+  return results;
+}
+
+// ─── Score breakdown builder ──────────────────────────────────────────────────
+
+function buildScoreBreakdown(checks: SecurityCheck[], ssl: SslInfo | undefined, httpHeaders: HttpSecurityHeader[]): ScoreBreakdownItem[] {
+  const items: ScoreBreakdownItem[] = [];
+
+  const find = (name: string) => checks.find(c => c.name === name);
+
+  // Email Security — 35%
+  const spf   = find("SPF Record");
+  const dmarc = find("DMARC Record");
+  items.push({ category: "Email Security (35%)", item: "SPF Record",   points: spf?.status   === "pass" ? 18 : 0, maxPoints: 18, status: spf?.status   === "pass" ? "pass" : "fail" });
+  items.push({ category: "Email Security (35%)", item: "DMARC Record", points: dmarc?.status === "pass" ? 17 : 0, maxPoints: 17, status: dmarc?.status === "pass" ? "pass" : "fail" });
+
+  // SSL Security — 25%
+  const sslPts = ssl ? (ssl.daysRemaining > 60 ? 25 : ssl.daysRemaining > 30 ? 15 : ssl.daysRemaining > 0 ? 8 : 0) : 0;
+  const sslSt: ScoreBreakdownItem["status"] = ssl ? (ssl.daysRemaining > 30 ? "pass" : ssl.daysRemaining > 0 ? "partial" : "fail") : "fail";
+  items.push({ category: "SSL Security (25%)", item: ssl ? `SSL Valid (${ssl.daysRemaining} days left, ${ssl.issuer})` : "SSL Certificate", points: sslPts, maxPoints: 25, status: sslSt });
+
+  // DNS Security — 20%
+  const caa = find("CAA Record");
+  items.push({ category: "DNS Security (20%)", item: "CAA Record",    points: caa?.status === "pass" ? 12 : caa?.status === "warning" ? 6 : 0, maxPoints: 12, status: caa?.status === "pass" ? "pass" : caa?.status === "warning" ? "partial" : "fail" });
+  items.push({ category: "DNS Security (20%)", item: "DNS Baseline",  points: 8, maxPoints: 8, status: "pass" });
+
+  // Network Security — 20%
+  const portCheck = checks.find(c => c.name.includes("Port") || c.name.includes("Exposed"));
+  const vulnCheck = checks.find(c => c.name.includes("CVE") || c.name.includes("Vuln"));
+  const netBase   = portCheck?.status === "fail" ? 2 : portCheck?.status === "warning" ? 8 : 16;
+  const netFinal  = vulnCheck?.status === "fail" ? Math.floor(netBase * 0.5) : netBase;
+  items.push({ category: "Network Security (20%)", item: "Open Port Exposure", points: netFinal, maxPoints: 20, status: portCheck?.status === "fail" ? "fail" : portCheck?.status === "warning" ? "partial" : "pass" });
+
+  // HTTP Headers bonus note
+  if (httpHeaders.length > 0) {
+    const missing = httpHeaders.filter(h => !h.present && h.severity === "high").length;
+    items.push({ category: "HTTP Headers", item: `Security Headers (${httpHeaders.filter(h => h.present).length}/${httpHeaders.length} present)`, points: 0, maxPoints: 0, status: missing === 0 ? "pass" : missing <= 1 ? "partial" : "fail" });
+  }
+
+  return items;
 }
 
 async function getIpInfo(ip: string): Promise<{
@@ -959,11 +1217,15 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
   const analyzedAt = new Date().toISOString();
 
   // Kick off all independent operations in parallel
-  const [dnsRecords, subdomains, ssl] = await Promise.all([
+  const [dnsRecords, subdomains, ssl, httpSecurityHeaders, httpTechs] = await Promise.all([
     resolveDnsRecords(domain),
     fetchSubdomains(domain),
     getSslInfo(domain),
+    getHttpSecurityHeaders(domain),
+    detectTechnologiesFromHttp(domain),
   ]);
+
+  const screenshotUrl = `https://image.thum.io/get/width/1280/crop/800/https://${domain}`;
 
   const ipAddress = dnsRecords.find(r => r.type === "A")?.value;
 
@@ -995,15 +1257,14 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     })
   );
 
-  // Technologies: DNS/SSL base + Shodan banner enrichment
+  // Technologies: DNS/SSL base + HTTP fingerprint + Shodan banner enrichment
   const baseTechs    = detectTechnologies(domain, dnsRecords, ssl);
   const shodanTechs_ = shodan ? shodanTechs(shodan) : [];
   // Merge: deduplicate by name
   const techNames = new Set(baseTechs.map(t => t.name.toLowerCase()));
-  const technologies = [
-    ...baseTechs,
-    ...shodanTechs_.filter(t => !techNames.has(t.name.toLowerCase())),
-  ];
+  const afterHttp = [...baseTechs, ...httpTechs.filter(t => !techNames.has(t.name.toLowerCase()))];
+  const afterHttpNames = new Set(afterHttp.map(t => t.name.toLowerCase()));
+  const technologies = [...afterHttp, ...shodanTechs_.filter(t => !afterHttpNames.has(t.name.toLowerCase()))];
 
   // Open ports: real Shodan data when available, otherwise minimal defaults
   let openPorts: OpenPort[];
@@ -1026,6 +1287,8 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
   const riskScore      = computeRiskScore(securityChecks, ssl);
   const emailAddresses = generateEmailPatterns(domain);
   const { nodes: graphNodes, edges: graphEdges } = buildGraph(domain, ipAddress, enrichedSubdomains, dnsRecords);
+  const cloudInfrastructure = detectCloudInfrastructure(dnsRecords);
+  const scoreBreakdown = buildScoreBreakdown(securityChecks, ssl, httpSecurityHeaders);
 
   // Shared hosting: prefer Shodan hostnames for the IP
   const sharedHosting: string[] = shodan?.hostnames
@@ -1065,6 +1328,11 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
   }
   const hostingType = deriveHostingType();
 
+  // HIBP breach check (run after other work, best-effort)
+  const emailBreaches = await checkEmailBreaches(emailAddresses).catch(() =>
+    emailAddresses.map(e => ({ email: e, breachCount: 0, checked: false }))
+  );
+
   return {
     domain,
     analyzedAt,
@@ -1089,5 +1357,10 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     graphEdges,
     vulns,
     shodanTags,
+    screenshotUrl,
+    httpSecurityHeaders,
+    cloudInfrastructure,
+    emailBreaches,
+    scoreBreakdown,
   };
 }

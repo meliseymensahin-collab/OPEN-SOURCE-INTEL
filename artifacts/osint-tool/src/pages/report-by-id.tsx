@@ -4,19 +4,25 @@ import {
   Shield, AlertTriangle, CheckCircle, XCircle, Download,
   Globe, Server, Database, Lock, Mail, Activity,
   Network, ArrowLeft, Cpu, Bug, Tag,
-  ExternalLink, Terminal, AlertOctagon, Info, Loader2
+  ExternalLink, Terminal, AlertOctagon, Info, Loader2,
+  Cloud, Camera, ListChecks, ShieldAlert, ShieldCheck, Flame
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
 import {
   useGetAnalysisById,
+  getGetAnalysisByIdQueryKey,
   useGetCveDetail,
   getGetCveDetailQueryKey,
   DomainReport,
   DomainReportOpenPortsItem,
   SecurityCheckStatus,
   RiskScoreLevel,
-  DomainReportOpenPortsItemRisk
+  DomainReportOpenPortsItemRisk,
+  HttpSecurityHeader,
+  CloudService,
+  EmailBreach,
+  ScoreBreakdownItem
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +43,7 @@ export default function ReportById() {
   const queryClient = useQueryClient();
 
   const { data: report, isLoading, isError } = useGetAnalysisById(id, {
-    query: { enabled: !isNaN(id) && id > 0, staleTime: Infinity }
+    query: { enabled: !isNaN(id) && id > 0, staleTime: Infinity, queryKey: getGetAnalysisByIdQueryKey(id) }
   });
 
   const cveQuery = useGetCveDetail(selectedCve ?? "", {
@@ -175,6 +181,33 @@ export default function ReportById() {
 
           {/* ── OVERVIEW ── */}
           <TabsContent value="overview" className="space-y-6 mt-0">
+
+            {/* Website Screenshot */}
+            {report.screenshotUrl && (
+              <Card className="border-border bg-card/50 overflow-hidden">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Camera className="w-4 h-4 mr-2" />
+                    SITE PREVIEW
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="relative w-full border-t border-border bg-muted/30" style={{ height: 200 }}>
+                    <img
+                      src={report.screenshotUrl}
+                      alt={`Screenshot of ${report.domain}`}
+                      className="w-full h-full object-cover object-top"
+                      onError={(e) => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
+                    />
+                    <a href={`https://${report.domain}`} target="_blank" rel="noopener noreferrer"
+                      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 text-white font-mono text-xs transition-colors">
+                      <ExternalLink className="w-3 h-3" />Visit Site
+                    </a>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="bg-card border-border/50"><CardContent className="p-6"><Globe className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.subdomains.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">Subdomains</div></CardContent></Card>
               <Card className="bg-card border-border/50"><CardContent className="p-6"><Database className="w-5 h-5 text-primary mb-2" /><div className="text-2xl font-bold font-mono">{report.dnsRecords.length}</div><div className="text-xs text-muted-foreground font-mono uppercase tracking-wider">DNS Records</div></CardContent></Card>
@@ -259,10 +292,87 @@ export default function ReportById() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Score Breakdown Table */}
+            {report.scoreBreakdown && report.scoreBreakdown.length > 0 && (
+              <Card className="border-border bg-card/50">
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <ListChecks className="w-4 h-4 mr-2" />SCORE BREAKDOWN
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead className="font-mono font-bold">Category</TableHead>
+                          <TableHead className="font-mono font-bold">Check</TableHead>
+                          <TableHead className="font-mono font-bold text-right">Points</TableHead>
+                          <TableHead className="font-mono font-bold text-center">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(() => {
+                          let lastCat = "";
+                          return report.scoreBreakdown!.map((item, i) => {
+                            const isNew = item.category !== lastCat;
+                            lastCat = item.category;
+                            return (
+                              <TableRow key={i} className="hover:bg-muted/30">
+                                <TableCell className="font-mono text-xs text-muted-foreground">{isNew ? item.category : ""}</TableCell>
+                                <TableCell className="font-mono text-sm">{item.item}</TableCell>
+                                <TableCell className="font-mono text-right text-sm">
+                                  {item.maxPoints > 0
+                                    ? <span className={item.points === item.maxPoints ? 'text-green-600' : item.points === 0 ? 'text-red-600' : 'text-yellow-600'}>{item.points}/{item.maxPoints}</span>
+                                    : <span className="text-muted-foreground">—</span>}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  {item.status === 'pass'    && <CheckCircle className="w-4 h-4 text-green-600 mx-auto" />}
+                                  {item.status === 'fail'    && <XCircle className="w-4 h-4 text-red-600 mx-auto" />}
+                                  {item.status === 'partial' && <AlertTriangle className="w-4 h-4 text-yellow-600 mx-auto" />}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          });
+                        })()}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* ── INFRASTRUCTURE ── */}
           <TabsContent value="infrastructure" className="space-y-6 mt-0">
+
+            {/* Cloud Infrastructure */}
+            {report.cloudInfrastructure && report.cloudInfrastructure.length > 0 && (
+              <Card className="border-border bg-card/50">
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Cloud className="w-4 h-4 mr-2" />CLOUD INFRASTRUCTURE
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">Detected from DNS records and IP ranges</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {report.cloudInfrastructure.map((svc, i) => (
+                      <div key={i} className="flex items-start gap-3 p-3 border border-border/60 rounded-lg bg-muted/20">
+                        <Cloud className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                        <div>
+                          <div className="font-mono font-bold text-sm">{svc.provider}</div>
+                          <div className="font-mono text-xs text-primary/70">{svc.service}</div>
+                          <div className="font-mono text-[10px] text-muted-foreground mt-0.5 truncate">{svc.evidence}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card className="border-border bg-card/50">
               <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary">OPEN PORTS</CardTitle></CardHeader>
               <CardContent>
@@ -271,7 +381,7 @@ export default function ReportById() {
                     <button key={i} onClick={() => setSelectedPort(selectedPort?.port === port.port ? null : port)}
                       className={`text-left p-3 rounded border transition-colors ${selectedPort?.port === port.port ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-mono font-bold text-sm">{port.port}/{port.protocol || 'tcp'}</span>
+                        <span className="font-mono font-bold text-sm">{port.port}/tcp</span>
                         <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${port.risk === 'critical' ? 'bg-red-200 text-red-900' : port.risk === 'high' ? 'bg-orange-200 text-orange-900' : port.risk === 'medium' ? 'bg-yellow-200 text-yellow-900' : 'bg-green-200 text-green-900'}`}>
                           {port.risk}
                         </span>
@@ -350,20 +460,82 @@ export default function ReportById() {
                 </Card>
               ))}
             </div>
+
+            {/* HTTP Security Headers */}
+            {report.httpSecurityHeaders && report.httpSecurityHeaders.length > 0 && (
+              <Card className="border-border bg-card/50">
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <ShieldAlert className="w-4 h-4 mr-2" />HTTP SECURITY HEADERS
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    <span className="text-green-600 font-semibold">{report.httpSecurityHeaders.filter(h => h.present).length} present</span>
+                    {' / '}
+                    <span className="text-red-600 font-semibold">{report.httpSecurityHeaders.filter(h => !h.present).length} missing</span>
+                    {' — OWASP recommended headers'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {report.httpSecurityHeaders.map((header, i) => (
+                      <div key={i} className={`flex items-start gap-3 p-3 border rounded-lg ${header.present ? 'border-green-300/40 bg-green-50/5' : 'border-red-300/40 bg-red-50/5'}`}>
+                        {header.present ? <ShieldCheck className="w-4 h-4 text-green-600 mt-0.5 shrink-0" /> : <ShieldAlert className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-sm">{header.name}</span>
+                            <Badge variant="outline" className={`text-[10px] uppercase ${header.severity === 'high' ? 'border-red-400 text-red-700' : header.severity === 'medium' ? 'border-yellow-400 text-yellow-700' : 'border-gray-300 text-gray-600'}`}>{header.severity}</Badge>
+                            {!header.present && <Badge variant="outline" className="text-[10px] border-red-400 text-red-700">MISSING</Badge>}
+                          </div>
+                          <p className="font-mono text-xs text-muted-foreground mt-0.5">{header.description}</p>
+                          {header.present && header.value && (
+                            <div className="mt-1 px-2 py-1 bg-muted/40 border border-border/50 rounded font-mono text-[10px] text-foreground/70 break-all">
+                              {header.value.length > 100 ? header.value.slice(0, 100) + '…' : header.value}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* ── EXPOSURE ── */}
           <TabsContent value="exposure" className="space-y-6 mt-0">
             <Card className="border-border bg-card/50">
-              <CardHeader><CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center"><Mail className="w-4 h-4 mr-2" />EMAIL PATTERNS</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center"><Mail className="w-4 h-4 mr-2" />EMAIL PATTERNS</CardTitle>
+                {report.emailBreaches && report.emailBreaches.some(b => b.checked) && (
+                  <CardDescription className="font-mono text-xs">HIBP breach check performed</CardDescription>
+                )}
+              </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {report.emailAddresses.map((email, i) => (
-                    <div key={i} className="flex items-center gap-2 p-2 rounded border border-border/50 bg-background font-mono text-xs">
-                      <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
-                      <span>{email}</span>
-                    </div>
-                  ))}
+                <div className="space-y-2">
+                  {report.emailAddresses.map((email, i) => {
+                    const breach = report.emailBreaches?.find(b => b.email === email);
+                    return (
+                      <div key={i} className={`flex items-center justify-between p-2 rounded border font-mono text-xs ${breach?.checked && breach.breachCount > 0 ? 'border-red-300/40 bg-red-50/10' : 'border-border/50 bg-background'}`}>
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
+                          <span>{email}</span>
+                        </div>
+                        {breach?.checked ? (
+                          breach.breachCount > 0 ? (
+                            <div className="flex items-center gap-1 text-red-600">
+                              <Flame className="w-3 h-3" />
+                              <span className="font-bold">{breach.breachCount} breach{breach.breachCount > 1 ? 'es' : ''}</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1 text-green-600">
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>Clean</span>
+                            </div>
+                          )
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -375,7 +547,7 @@ export default function ReportById() {
       <Sheet open={!!selectedPort} onOpenChange={() => setSelectedPort(null)}>
         <SheetContent className="bg-card border-border">
           <SheetHeader>
-            <SheetTitle className="font-mono">PORT {selectedPort?.port}/{selectedPort?.protocol || 'tcp'}</SheetTitle>
+            <SheetTitle className="font-mono">PORT {selectedPort?.port}/tcp</SheetTitle>
             <SheetDescription className="font-mono text-xs">{selectedPort?.service}</SheetDescription>
           </SheetHeader>
           {selectedPort && (

@@ -5,11 +5,15 @@
  * OSINT Domain Analysis API
  * OpenAPI spec version: 0.1.0
  */
+import type { CloudService } from "./cloudService";
 import type { DnsRecord } from "./dnsRecord";
 import type { DomainReportOpenPortsItem } from "./domainReportOpenPortsItem";
+import type { EmailBreach } from "./emailBreach";
 import type { GraphEdge } from "./graphEdge";
 import type { GraphNode } from "./graphNode";
+import type { HttpSecurityHeader } from "./httpSecurityHeader";
 import type { RiskScore } from "./riskScore";
+import type { ScoreBreakdownItem } from "./scoreBreakdownItem";
 import type { SecurityCheck } from "./securityCheck";
 import type { SslInfo } from "./sslInfo";
 import type { Subdomain } from "./subdomain";
@@ -39,4 +43,9 @@ export interface DomainReport {
   graphEdges: GraphEdge[];
   vulns?: string[];
   shodanTags?: string[];
+  screenshotUrl?: string;
+  httpSecurityHeaders?: HttpSecurityHeader[];
+  cloudInfrastructure?: CloudService[];
+  emailBreaches?: EmailBreach[];
+  scoreBreakdown?: ScoreBreakdownItem[];
 }

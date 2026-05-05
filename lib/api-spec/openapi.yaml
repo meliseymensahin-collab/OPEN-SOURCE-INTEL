@@ -559,6 +559,24 @@ components:
           type: array
           items:
             type: string
+        screenshotUrl:
+          type: string
+        httpSecurityHeaders:
+          type: array
+          items:
+            $ref: "#/components/schemas/HttpSecurityHeader"
+        cloudInfrastructure:
+          type: array
+          items:
+            $ref: "#/components/schemas/CloudService"
+        emailBreaches:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailBreach"
+        scoreBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreBreakdownItem"
       required:
         - domain
         - analyzedAt
@@ -572,6 +590,79 @@ components:
         - sharedHosting
         - graphNodes
         - graphEdges
+
+    HttpSecurityHeader:
+      type: object
+      properties:
+        name:
+          type: string
+        present:
+          type: boolean
+        value:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high]
+      required:
+        - name
+        - present
+        - description
+        - severity
+
+    CloudService:
+      type: object
+      properties:
+        provider:
+          type: string
+        service:
+          type: string
+        evidence:
+          type: string
+      required:
+        - provider
+        - service
+        - evidence
+
+    EmailBreach:
+      type: object
+      properties:
+        email:
+          type: string
+        breachCount:
+          type: number
+        breachNames:
+          type: array
+          items:
+            type: string
+        checked:
+          type: boolean
+      required:
+        - email
+        - breachCount
+        - checked
+
+    ScoreBreakdownItem:
+      type: object
+      properties:
+        category:
+          type: string
+        item:
+          type: string
+        points:
+          type: number
+        maxPoints:
+          type: number
+        status:
+          type: string
+          enum: [pass, fail, partial]
+      required:
+        - category
+        - item
+        - points
+        - maxPoints
+        - status
 
     SubdomainsResponse:
       type: object

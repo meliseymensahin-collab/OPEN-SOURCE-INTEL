@@ -4,7 +4,8 @@ import {
   Shield, AlertTriangle, CheckCircle, XCircle, Download, 
   Globe, Server, Database, Lock, Mail, Activity, 
   ChevronRight, Network, ArrowLeft, Cpu, Bug, Tag,
-  ExternalLink, Terminal, AlertOctagon, Info, Loader2
+  ExternalLink, Terminal, AlertOctagon, Info, Loader2,
+  Cloud, Camera, ListChecks, ShieldAlert, ShieldCheck, Flame
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
@@ -16,7 +17,11 @@ import {
   DomainReportOpenPortsItem,
   SecurityCheckStatus,
   RiskScoreLevel,
-  DomainReportOpenPortsItemRisk
+  DomainReportOpenPortsItemRisk,
+  HttpSecurityHeader,
+  CloudService,
+  EmailBreach,
+  ScoreBreakdownItem
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,13 +35,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 const SCAN_STEPS = [
   "Initializing analysis engine...",
   "Querying crt.sh for subdomains...",
-  "Resolving DNS records...",
+  "Resolving DNS records (A/AAAA/CNAME/MX/NS)...",
   "Checking autonomous system information...",
   "Analyzing SSL certificate chain...",
   "Querying Shodan for open ports & banners...",
   "Checking CVE vulnerability database...",
-  "Fingerprinting technologies...",
-  "Searching OSINT sources for exposed emails...",
+  "Fingerprinting technologies via HTTP...",
+  "Scanning HTTP security headers...",
+  "Detecting cloud infrastructure from DNS...",
+  "Checking emails in breach database (HIBP)...",
   "Calculating risk score...",
   "Generating final report..."
 ];
@@ -254,6 +261,38 @@ export default function Report() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6 mt-0 print:block print:opacity-100">
+
+            {/* Website Screenshot */}
+            {report.screenshotUrl && (
+              <Card className="border-border bg-card/50 overflow-hidden" data-card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Camera className="w-4 h-4 mr-2" />
+                    SITE PREVIEW
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="relative w-full border-t border-border bg-muted/30" style={{ height: 220 }}>
+                    <img
+                      src={report.screenshotUrl}
+                      alt={`Screenshot of ${report.domain}`}
+                      className="w-full h-full object-cover object-top"
+                      onError={(e) => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
+                    />
+                    <a
+                      href={`https://${report.domain}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 text-white font-mono text-xs transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Visit Site
+                    </a>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Quick Stats Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="bg-card border-border/50" data-card>
@@ -423,9 +462,97 @@ export default function Report() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Score Breakdown Table */}
+            {report.scoreBreakdown && report.scoreBreakdown.length > 0 && (
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <ListChecks className="w-4 h-4 mr-2" />
+                    SCORE BREAKDOWN
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">Detailed contribution of each security factor to the overall score</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead className="font-mono font-bold">Category</TableHead>
+                          <TableHead className="font-mono font-bold">Check</TableHead>
+                          <TableHead className="font-mono font-bold text-right">Points</TableHead>
+                          <TableHead className="font-mono font-bold text-center">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(() => {
+                          let lastCategory = "";
+                          return report.scoreBreakdown!.map((item, i) => {
+                            const isNewCategory = item.category !== lastCategory;
+                            lastCategory = item.category;
+                            return (
+                              <TableRow key={i} className="hover:bg-muted/30">
+                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                  {isNewCategory ? item.category : ""}
+                                </TableCell>
+                                <TableCell className="font-mono text-sm">{item.item}</TableCell>
+                                <TableCell className="font-mono text-right text-sm">
+                                  {item.maxPoints > 0 ? (
+                                    <span className={item.points === item.maxPoints ? 'text-green-600' : item.points === 0 ? 'text-red-600' : 'text-yellow-600'}>
+                                      {item.points}/{item.maxPoints}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">—</span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  {item.status === 'pass'    && <CheckCircle className="w-4 h-4 text-green-600 mx-auto" />}
+                                  {item.status === 'fail'    && <XCircle className="w-4 h-4 text-red-600 mx-auto" />}
+                                  {item.status === 'partial' && <AlertTriangle className="w-4 h-4 text-yellow-600 mx-auto" />}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          });
+                        })()}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="infrastructure" className="space-y-6 mt-0 print:block print:opacity-100">
+
+            {/* Cloud Infrastructure */}
+            {report.cloudInfrastructure && report.cloudInfrastructure.length > 0 && (
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Cloud className="w-4 h-4 mr-2" />
+                    CLOUD INFRASTRUCTURE
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">Cloud providers and services detected from DNS records and IP ranges</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {report.cloudInfrastructure.map((svc, i) => (
+                      <div key={i} className="flex items-start gap-3 p-3 border border-border/60 rounded-lg bg-muted/20 hover:border-primary/30 transition-colors">
+                        <div className="w-8 h-8 rounded flex items-center justify-center bg-primary/10 shrink-0">
+                          <Cloud className="w-4 h-4 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-mono font-bold text-sm text-foreground">{svc.provider}</div>
+                          <div className="font-mono text-xs text-primary/70">{svc.service}</div>
+                          <div className="font-mono text-[10px] text-muted-foreground truncate mt-0.5">{svc.evidence}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card className="border-border bg-card/50" data-card>
               <CardHeader>
                 <CardTitle className="text-sm font-mono tracking-widest text-primary">SUBDOMAINS</CardTitle>
@@ -602,6 +729,67 @@ export default function Report() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* HTTP Security Headers */}
+            {report.httpSecurityHeaders && report.httpSecurityHeaders.length > 0 && (
+              <Card className="border-border bg-card/50" data-card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <ShieldAlert className="w-4 h-4 mr-2" />
+                    HTTP SECURITY HEADERS
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    Response headers checked against OWASP best practices
+                    {' — '}
+                    <span className="text-green-600 font-semibold">{report.httpSecurityHeaders.filter(h => h.present).length} present</span>
+                    {', '}
+                    <span className="text-red-600 font-semibold">{report.httpSecurityHeaders.filter(h => !h.present).length} missing</span>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {report.httpSecurityHeaders.map((header, i) => (
+                      <div
+                        key={i}
+                        className={`flex items-start gap-4 p-4 border rounded-lg transition-colors ${
+                          header.present
+                            ? 'border-green-300/40 bg-green-50/5 hover:border-green-400/60'
+                            : 'border-red-300/40 bg-red-50/5 hover:border-red-400/60'
+                        }`}
+                      >
+                        <div className="shrink-0 mt-0.5">
+                          {header.present
+                            ? <ShieldCheck className="w-5 h-5 text-green-600" />
+                            : <ShieldAlert className="w-5 h-5 text-red-500" />
+                          }
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap mb-1">
+                            <span className="font-mono font-bold text-sm">{header.name}</span>
+                            <Badge variant="outline" className={`text-[10px] uppercase ${
+                              header.severity === 'high' ? 'border-red-400 text-red-700 bg-red-50' :
+                              header.severity === 'medium' ? 'border-yellow-400 text-yellow-700 bg-yellow-50' :
+                              'border-gray-300 text-gray-600'
+                            }`}>
+                              {header.severity}
+                            </Badge>
+                            {!header.present && (
+                              <Badge variant="outline" className="text-[10px] uppercase border-red-400 text-red-700 bg-red-50">MISSING</Badge>
+                            )}
+                          </div>
+                          <p className="font-mono text-xs text-muted-foreground">{header.description}</p>
+                          {header.present && header.value && (
+                            <div className="mt-2 px-2 py-1 bg-muted/40 border border-border/50 rounded font-mono text-[10px] text-foreground/70 break-all">
+                              {header.value.length > 120 ? header.value.slice(0, 120) + '…' : header.value}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="exposure" className="space-y-6 mt-0 print:block print:opacity-100">
@@ -667,15 +855,49 @@ export default function Report() {
                       <Mail className="w-4 h-4 mr-2" />
                       EXPOSED EMAILS
                     </CardTitle>
+                    {report.emailBreaches && report.emailBreaches.some(b => b.checked) && (
+                      <CardDescription className="font-mono text-xs">
+                        HIBP breach check performed — addresses found in known data breaches are flagged
+                      </CardDescription>
+                    )}
                   </CardHeader>
                   <CardContent>
                     {report.emailAddresses.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {report.emailAddresses.map((email, i) => (
-                          <div key={i} className="px-3 py-1.5 bg-muted border border-border rounded font-mono text-sm">
-                            {email}
-                          </div>
-                        ))}
+                      <div className="space-y-2">
+                        {report.emailAddresses.map((email, i) => {
+                          const breach = report.emailBreaches?.find(b => b.email === email);
+                          return (
+                            <div key={i} className={`flex items-center justify-between px-3 py-2 border rounded font-mono text-sm transition-colors ${
+                              breach?.checked && breach.breachCount > 0
+                                ? 'bg-red-50/10 border-red-300/40 hover:border-red-400/60'
+                                : 'bg-muted border-border hover:border-primary/30'
+                            }`}>
+                              <span>{email}</span>
+                              <div className="flex items-center gap-2 ml-3 shrink-0">
+                                {breach?.checked ? (
+                                  breach.breachCount > 0 ? (
+                                    <div className="flex items-center gap-1.5" title={`Found in ${breach.breachCount} breach(es): ${breach.breachNames?.join(', ')}`}>
+                                      <Flame className="w-3.5 h-3.5 text-red-500" />
+                                      <span className="text-[11px] font-bold text-red-600">{breach.breachCount} breach{breach.breachCount > 1 ? 'es' : ''}</span>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-1" title="Not found in any known breaches">
+                                      <ShieldCheck className="w-3.5 h-3.5 text-green-600" />
+                                      <span className="text-[11px] text-green-600">Clean</span>
+                                    </div>
+                                  )
+                                ) : breach && !breach.checked ? (
+                                  <span className="text-[10px] text-muted-foreground">HIBP N/A</span>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {report.emailBreaches && !report.emailBreaches.some(b => b.checked) && (
+                          <p className="text-xs font-mono text-muted-foreground mt-2">
+                            HIBP_API_KEY not configured — breach data unavailable
+                          </p>
+                        )}
                       </div>
                     ) : (
                       <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">

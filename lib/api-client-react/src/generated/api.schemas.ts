@@ -150,6 +150,53 @@ export type DomainReportOpenPortsItem = {
   version?: string;
 };
 
+export type HttpSecurityHeaderSeverity =
+  (typeof HttpSecurityHeaderSeverity)[keyof typeof HttpSecurityHeaderSeverity];
+
+export const HttpSecurityHeaderSeverity = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+} as const;
+
+export interface HttpSecurityHeader {
+  name: string;
+  present: boolean;
+  value?: string;
+  description: string;
+  severity: HttpSecurityHeaderSeverity;
+}
+
+export interface CloudService {
+  provider: string;
+  service: string;
+  evidence: string;
+}
+
+export interface EmailBreach {
+  email: string;
+  breachCount: number;
+  breachNames?: string[];
+  checked: boolean;
+}
+
+export type ScoreBreakdownItemStatus =
+  (typeof ScoreBreakdownItemStatus)[keyof typeof ScoreBreakdownItemStatus];
+
+export const ScoreBreakdownItemStatus = {
+  pass: "pass",
+  fail: "fail",
+  partial: "partial",
+} as const;
+
+export interface ScoreBreakdownItem {
+  category: string;
+  item: string;
+  points: number;
+  maxPoints: number;
+  status: ScoreBreakdownItemStatus;
+}
+
 export interface DomainReport {
   domain: string;
   analyzedAt: string;
@@ -174,6 +221,11 @@ export interface DomainReport {
   graphEdges: GraphEdge[];
   vulns?: string[];
   shodanTags?: string[];
+  screenshotUrl?: string;
+  httpSecurityHeaders?: HttpSecurityHeader[];
+  cloudInfrastructure?: CloudService[];
+  emailBreaches?: EmailBreach[];
+  scoreBreakdown?: ScoreBreakdownItem[];
 }
 
 export interface SubdomainsResponse {
