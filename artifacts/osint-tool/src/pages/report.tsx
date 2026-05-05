@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
-import { ScreenshotPreview } from "@/components/ScreenshotPreview";
 import { 
   useAnalyzeDomain,
   useGetCveDetail,
@@ -280,32 +279,18 @@ export default function Report() {
 
           <TabsContent value="overview" className="space-y-6 mt-0 print:block print:opacity-100">
 
-            {/* Website Screenshot */}
-            <Card className="border-border bg-card/50 overflow-hidden" data-card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
-                  <Camera className="w-4 h-4 mr-2" />
-                  SITE PREVIEW
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <ScreenshotPreview
-                  url={report.screenshotUrl || `https://image.thum.io/get/https://${report.domain}`}
-                  domain={report.domain}
-                  height={220}
-                >
-                  <a
-                    href={`https://${report.domain}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 text-white font-mono text-xs transition-colors"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    Visit Site
-                  </a>
-                </ScreenshotPreview>
-              </CardContent>
-            </Card>
+            {/* Visit Site */}
+            <div className="flex justify-end">
+              <a
+                href={`https://${report.domain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary font-mono text-xs tracking-wider transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                VISIT SITE
+              </a>
+            </div>
 
             {/* Quick Stats Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
