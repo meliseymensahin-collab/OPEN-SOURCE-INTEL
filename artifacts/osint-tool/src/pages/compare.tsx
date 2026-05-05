@@ -22,7 +22,7 @@ function getRiskColor(level: string) {
   switch (level) {
     case "critical": return "text-red-900 bg-red-200 border-red-400";
     case "high":     return "text-orange-900 bg-orange-200 border-orange-400";
-    case "medium":   return "text-yellow-900 bg-yellow-200 border-yellow-500";
+    case "medium":   return "text-amber-950 bg-amber-200 border-amber-500";
     case "low":      return "text-green-900 bg-green-200 border-green-400";
     default:         return "text-gray-700 bg-gray-200 border-gray-400";
   }
@@ -238,7 +238,7 @@ export default function Compare() {
                   <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{scanA!.domain}</div>
                   <div className={`text-5xl font-bold font-mono ${
                     reportA.riskScore.overall > 80 ? "text-green-600" :
-                    reportA.riskScore.overall > 60 ? "text-yellow-700" : "text-red-600"
+                    reportA.riskScore.overall > 60 ? "text-amber-800" : "text-red-600"
                   }`}>{reportA.riskScore.overall}</div>
                   <Badge variant="outline" className={`uppercase text-xs ${getRiskColor(reportA.riskScore.level)}`}>{reportA.riskScore.level}</Badge>
                   <div className="text-xs text-muted-foreground font-mono">{new Date(reportA.analyzedAt).toLocaleDateString()}</div>
@@ -261,7 +261,7 @@ export default function Compare() {
                   <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{scanB!.domain}</div>
                   <div className={`text-5xl font-bold font-mono ${
                     reportB.riskScore.overall > 80 ? "text-green-600" :
-                    reportB.riskScore.overall > 60 ? "text-yellow-700" : "text-red-600"
+                    reportB.riskScore.overall > 60 ? "text-amber-800" : "text-red-600"
                   }`}>{reportB.riskScore.overall}</div>
                   <Badge variant="outline" className={`uppercase text-xs ${getRiskColor(reportB.riskScore.level)}`}>{reportB.riskScore.level}</Badge>
                   <div className="text-xs text-muted-foreground font-mono">{new Date(reportB.analyzedAt).toLocaleDateString()}</div>
@@ -360,7 +360,7 @@ export default function Compare() {
                   ].map(({ label, a, b }) => (
                     <div key={label} className="space-y-1">
                       <div className="text-xs text-muted-foreground uppercase tracking-wider">{label}</div>
-                      <div className={a !== b ? "text-yellow-700" : "text-muted-foreground"}>
+                      <div className={a !== b ? "text-amber-800" : "text-muted-foreground"}>
                         {a || "—"}
                       </div>
                       {a !== b && (

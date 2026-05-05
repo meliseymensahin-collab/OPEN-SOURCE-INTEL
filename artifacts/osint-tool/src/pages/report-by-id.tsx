@@ -59,7 +59,7 @@ export default function ReportById() {
     switch (level) {
       case 'critical': return 'text-red-900 bg-red-200 border-red-400';
       case 'high':     return 'text-orange-900 bg-orange-200 border-orange-400';
-      case 'medium':   return 'text-yellow-900 bg-yellow-200 border-yellow-500';
+      case 'medium':   return 'text-amber-950 bg-amber-200 border-amber-500';
       case 'low':      return 'text-green-900 bg-green-200 border-green-400';
       default: return 'text-gray-700 bg-gray-200 border-gray-400';
     }
@@ -69,7 +69,7 @@ export default function ReportById() {
     switch (status) {
       case 'pass':    return <CheckCircle className="w-5 h-5 text-green-600" />;
       case 'fail':    return <XCircle className="w-5 h-5 text-red-600" />;
-      case 'warning': return <AlertTriangle className="w-5 h-5 text-yellow-600" />;
+      case 'warning': return <AlertTriangle className="w-5 h-5 text-amber-700" />;
       default:        return <Shield className="w-5 h-5 text-muted-foreground" />;
     }
   };
@@ -78,7 +78,7 @@ export default function ReportById() {
     switch (severity?.toUpperCase()) {
       case 'CRITICAL': return 'bg-red-200 text-red-900 border-red-400';
       case 'HIGH':     return 'bg-orange-200 text-orange-900 border-orange-400';
-      case 'MEDIUM':   return 'bg-yellow-200 text-yellow-900 border-yellow-500';
+      case 'MEDIUM':   return 'bg-amber-200 text-amber-950 border-amber-500';
       case 'LOW':      return 'bg-green-200 text-green-900 border-green-400';
       default:         return 'bg-gray-200 text-gray-700 border-gray-400';
     }
@@ -89,7 +89,7 @@ export default function ReportById() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center space-y-4">
           <Loader2 className="w-10 h-10 text-primary animate-spin mx-auto" />
-          <p className="font-mono text-muted-foreground">Rapor yükleniyor...</p>
+          <p className="font-mono text-muted-foreground">Loading report...</p>
         </div>
       </div>
     );
@@ -99,11 +99,11 @@ export default function ReportById() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center space-y-4">
-          <AlertTriangle className="w-10 h-10 text-yellow-600 mx-auto" />
-          <p className="font-mono text-muted-foreground">Rapor bulunamadı.</p>
+          <AlertTriangle className="w-10 h-10 text-amber-700 mx-auto" />
+          <p className="font-mono text-muted-foreground">Report not found.</p>
           <Button variant="outline" onClick={() => setLocation("/")} className="font-mono">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Ana Sayfa
+            Home
           </Button>
         </div>
       </div>
@@ -117,7 +117,7 @@ export default function ReportById() {
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           <Button variant="ghost" size="sm" onClick={() => setLocation('/')} className="font-mono text-muted-foreground hover:text-primary">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            GERİ
+            BACK
           </Button>
           <div className="font-mono font-bold text-sm tracking-widest text-primary/80">
             OSINT // DOMAIN REPORT
@@ -144,7 +144,7 @@ export default function ReportById() {
             </div>
             <p className="text-muted-foreground font-mono text-sm flex items-center">
               <Activity className="w-4 h-4 mr-2" />
-              Analiz tarihi: {new Date(report.analyzedAt).toLocaleString()}
+              Analyzed: {new Date(report.analyzedAt).toLocaleString()}
             </p>
             {report.shodanTags && report.shodanTags.length > 0 && (
               <div className="flex items-center gap-2 flex-wrap">
@@ -159,7 +159,7 @@ export default function ReportById() {
             <div className="text-right">
               <div className="text-xs text-muted-foreground font-mono font-bold tracking-wider mb-1">OVERALL SCORE</div>
               <div className="text-3xl font-bold font-mono leading-none">
-                <span className={report.riskScore.overall > 80 ? 'text-green-600' : report.riskScore.overall > 60 ? 'text-yellow-700' : 'text-red-600'}>
+                <span className={report.riskScore.overall > 80 ? 'text-green-600' : report.riskScore.overall > 60 ? 'text-amber-800' : 'text-red-600'}>
                   {report.riskScore.overall}
                 </span>
                 <span className="text-muted-foreground text-xl">/100</span>
@@ -214,7 +214,7 @@ export default function ReportById() {
             <Card className="border-border bg-card/50">
               <CardHeader>
                 <CardTitle className="text-sm font-mono tracking-widest text-primary">SUBDOMAINS</CardTitle>
-                <CardDescription className="font-mono text-xs">Keşfedilen subdomain'ler ve IP adresleri</CardDescription>
+                <CardDescription className="font-mono text-xs">Discovered subdomains and IP addresses</CardDescription>
               </CardHeader>
               <CardContent>
                 {(() => {
@@ -246,12 +246,12 @@ export default function ReportById() {
                       </div>
                       {staleCount > 0 && (
                         <p className="text-xs font-mono text-muted-foreground/60 mt-2">
-                          + {staleCount} DNS'de çözümlenemeyen stale kayıt gizlendi
+                          + {staleCount} stale record(s) hidden (unresolvable)
                         </p>
                       )}
                     </>
                   ) : (
-                    <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">Subdomain bulunamadı.</div>
+                    <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">No subdomains found.</div>
                   );
                 })()}
               </CardContent>
@@ -319,13 +319,13 @@ export default function ReportById() {
                                 <TableCell className="font-mono text-sm">{item.item}</TableCell>
                                 <TableCell className="font-mono text-right text-sm">
                                   {item.maxPoints > 0
-                                    ? <span className={item.points === item.maxPoints ? 'text-green-600' : item.points === 0 ? 'text-red-600' : 'text-yellow-600'}>{item.points}/{item.maxPoints}</span>
+                                    ? <span className={item.points === item.maxPoints ? 'text-green-600' : item.points === 0 ? 'text-red-600' : 'text-amber-800'}>{item.points}/{item.maxPoints}</span>
                                     : <span className="text-muted-foreground">—</span>}
                                 </TableCell>
                                 <TableCell className="text-center">
                                   {item.status === 'pass'    && <CheckCircle className="w-4 h-4 text-green-600 mx-auto" />}
                                   {item.status === 'fail'    && <XCircle className="w-4 h-4 text-red-600 mx-auto" />}
-                                  {item.status === 'partial' && <AlertTriangle className="w-4 h-4 text-yellow-600 mx-auto" />}
+                                  {item.status === 'partial' && <AlertTriangle className="w-4 h-4 text-amber-700 mx-auto" />}
                                 </TableCell>
                               </TableRow>
                             );
@@ -377,7 +377,7 @@ export default function ReportById() {
                       className={`text-left p-3 rounded border transition-colors ${selectedPort?.port === port.port ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-mono font-bold text-sm">{port.port}/tcp</span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${port.risk === 'critical' ? 'bg-red-200 text-red-900' : port.risk === 'high' ? 'bg-orange-200 text-orange-900' : port.risk === 'medium' ? 'bg-yellow-200 text-yellow-900' : 'bg-green-200 text-green-900'}`}>
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${port.risk === 'critical' ? 'bg-red-200 text-red-900' : port.risk === 'high' ? 'bg-orange-200 text-orange-900' : port.risk === 'medium' ? 'bg-amber-200 text-amber-950' : 'bg-green-200 text-green-900'}`}>
                           {port.risk}
                         </span>
                       </div>
@@ -441,7 +441,7 @@ export default function ReportById() {
           <TabsContent value="security" className="space-y-6 mt-0">
             <div className="space-y-3">
               {report.securityChecks.map((check, i) => (
-                <Card key={i} className={`border-border bg-card/50 ${check.status === 'fail' ? 'border-red-300/50' : check.status === 'warning' ? 'border-yellow-300/50' : ''}`}>
+                <Card key={i} className={`border-border bg-card/50 ${check.status === 'fail' ? 'border-red-300/50' : check.status === 'warning' ? 'border-amber-400/50' : ''}`}>
                   <CardContent className="p-4 flex items-start gap-4">
                     <div className="mt-0.5 shrink-0">{getStatusIcon(check.status)}</div>
                     <div className="flex-1 min-w-0">
@@ -478,7 +478,7 @@ export default function ReportById() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono font-bold text-sm">{header.name}</span>
-                            <Badge variant="outline" className={`text-[10px] uppercase ${header.severity === 'high' ? 'border-red-400 text-red-700' : header.severity === 'medium' ? 'border-yellow-400 text-yellow-700' : 'border-gray-300 text-gray-600'}`}>{header.severity}</Badge>
+                            <Badge variant="outline" className={`text-[10px] uppercase ${header.severity === 'high' ? 'border-red-400 text-red-700' : header.severity === 'medium' ? 'border-amber-500 text-amber-800' : 'border-gray-300 text-gray-600'}`}>{header.severity}</Badge>
                             {!header.present && <Badge variant="outline" className="text-[10px] border-red-400 text-red-700">MISSING</Badge>}
                           </div>
                           <p className="font-mono text-xs text-muted-foreground mt-0.5">{header.description}</p>

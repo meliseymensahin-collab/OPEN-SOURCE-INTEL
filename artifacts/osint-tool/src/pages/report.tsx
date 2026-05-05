@@ -149,7 +149,7 @@ export default function Report() {
     switch (level) {
       case 'critical': return 'text-red-900 bg-red-200 border-red-400';
       case 'high':     return 'text-orange-900 bg-orange-200 border-orange-400';
-      case 'medium':   return 'text-yellow-900 bg-yellow-200 border-yellow-500';
+      case 'medium':   return 'text-amber-950 bg-amber-200 border-amber-500';
       case 'low':      return 'text-green-900 bg-green-200 border-green-400';
       default: return 'text-gray-700 bg-gray-200 border-gray-400';
     }
@@ -159,7 +159,7 @@ export default function Report() {
     switch (status) {
       case 'pass': return <CheckCircle className="w-5 h-5 text-green-600" />;
       case 'fail': return <XCircle className="w-5 h-5 text-red-600" />;
-      case 'warning': return <AlertTriangle className="w-5 h-5 text-yellow-600" />;
+      case 'warning': return <AlertTriangle className="w-5 h-5 text-amber-700" />;
       default: return <Shield className="w-5 h-5 text-muted-foreground" />;
     }
   };
@@ -233,7 +233,7 @@ export default function Report() {
               <div className="text-3xl font-bold font-mono leading-none">
                 <span className={
                   report.riskScore.overall > 80 ? 'text-green-600' :
-                  report.riskScore.overall > 60 ? 'text-yellow-700' : 'text-red-600'
+                  report.riskScore.overall > 60 ? 'text-amber-800' : 'text-red-600'
                 }>{report.riskScore.overall}</span>
                 <span className="text-muted-foreground text-xl">/100</span>
               </div>
@@ -333,7 +333,7 @@ export default function Report() {
             <Card className="border-border bg-card/50" data-card>
               <CardHeader>
                 <CardTitle className="text-sm font-mono tracking-widest text-primary">SUBDOMAINS</CardTitle>
-                <CardDescription className="font-mono text-xs">Keşfedilen subdomain'ler ve IP adresleri</CardDescription>
+                <CardDescription className="font-mono text-xs">Discovered subdomains and IP addresses</CardDescription>
               </CardHeader>
               <CardContent>
                 {(() => {
@@ -365,13 +365,13 @@ export default function Report() {
                       </div>
                       {staleCount > 0 && (
                         <p className="text-xs font-mono text-muted-foreground/60 mt-2">
-                          + {staleCount} DNS'de çözümlenemeyen stale kayıt gizlendi
+                          + {staleCount} stale record(s) hidden (unresolvable)
                         </p>
                       )}
                     </>
                   ) : (
                     <div className="p-8 text-center border border-dashed border-border rounded font-mono text-sm text-muted-foreground">
-                      Subdomain bulunamadı.
+                      No subdomains found.
                     </div>
                   );
                 })()}
@@ -493,7 +493,7 @@ export default function Report() {
                                 <TableCell className="font-mono text-sm">{item.item}</TableCell>
                                 <TableCell className="font-mono text-right text-sm">
                                   {item.maxPoints > 0 ? (
-                                    <span className={item.points === item.maxPoints ? 'text-green-600' : item.points === 0 ? 'text-red-600' : 'text-yellow-600'}>
+                                    <span className={item.points === item.maxPoints ? 'text-green-600' : item.points === 0 ? 'text-red-600' : 'text-amber-800'}>
                                       {item.points}/{item.maxPoints}
                                     </span>
                                   ) : (
@@ -503,7 +503,7 @@ export default function Report() {
                                 <TableCell className="text-center">
                                   {item.status === 'pass'    && <CheckCircle className="w-4 h-4 text-green-600 mx-auto" />}
                                   {item.status === 'fail'    && <XCircle className="w-4 h-4 text-red-600 mx-auto" />}
-                                  {item.status === 'partial' && <AlertTriangle className="w-4 h-4 text-yellow-600 mx-auto" />}
+                                  {item.status === 'partial' && <AlertTriangle className="w-4 h-4 text-amber-700 mx-auto" />}
                                 </TableCell>
                               </TableRow>
                             );
@@ -763,7 +763,7 @@ export default function Report() {
                             <span className="font-mono font-bold text-sm">{header.name}</span>
                             <Badge variant="outline" className={`text-[10px] uppercase ${
                               header.severity === 'high' ? 'border-red-400 text-red-700 bg-red-50' :
-                              header.severity === 'medium' ? 'border-yellow-400 text-yellow-700 bg-yellow-50' :
+                              header.severity === 'medium' ? 'border-amber-500 text-amber-800 bg-amber-50' :
                               'border-gray-300 text-gray-600'
                             }`}>
                               {header.severity}
@@ -1197,7 +1197,7 @@ function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () 
     switch (severity?.toUpperCase()) {
       case "CRITICAL": return "text-red-900 bg-red-200 border-red-400";
       case "HIGH":     return "text-orange-900 bg-orange-200 border-orange-400";
-      case "MEDIUM":   return "text-yellow-900 bg-yellow-200 border-yellow-500";
+      case "MEDIUM":   return "text-amber-950 bg-amber-200 border-amber-500";
       case "LOW":      return "text-green-900 bg-green-200 border-green-400";
       default:         return "text-gray-700 bg-gray-200 border-gray-400";
     }
@@ -1207,7 +1207,7 @@ function CveDetailSheet({ cveId, onClose }: { cveId: string | null; onClose: () 
     if (!score) return "bg-gray-300";
     if (score >= 9) return "bg-red-500";
     if (score >= 7) return "bg-orange-500";
-    if (score >= 4) return "bg-yellow-500";
+    if (score >= 4) return "bg-amber-500";
     return "bg-green-500";
   };
 

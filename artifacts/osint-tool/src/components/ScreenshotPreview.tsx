@@ -20,7 +20,7 @@ export function ScreenshotPreview({ url, domain, height = 220, children }: Scree
       {status === "loading" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 z-10">
           <Loader2 className="w-6 h-6 text-primary animate-spin" />
-          <span className="font-mono text-xs text-muted-foreground">Yükleniyor…</span>
+          <span className="font-mono text-xs text-muted-foreground">Loading…</span>
         </div>
       )}
 
@@ -28,7 +28,7 @@ export function ScreenshotPreview({ url, domain, height = 220, children }: Scree
       {status === "error" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground/60">
           <ImageOff className="w-8 h-8" />
-          <span className="font-mono text-xs">Önizleme yüklenemedi</span>
+          <span className="font-mono text-xs">Preview unavailable</span>
           <span className="font-mono text-[10px] opacity-60">{domain}</span>
         </div>
       )}

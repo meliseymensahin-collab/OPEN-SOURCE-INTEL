@@ -107,7 +107,7 @@ export default function Home() {
                 setEmail(e.target.value);
                 try { localStorage.setItem("osint_notification_email", e.target.value); } catch {}
               }}
-              placeholder="Bildirim emaili (kaydedilir)"
+              placeholder="Notification email (saved)"
               className="border-0 bg-transparent focus-visible:ring-0 py-4 font-mono text-sm placeholder:text-muted-foreground/40"
             />
           </div>
@@ -161,7 +161,7 @@ export default function Home() {
                           <span className={`text-xs px-2 py-1 rounded font-bold uppercase ${
                             item.riskLevel === 'critical' ? 'bg-red-200 text-red-900' :
                             item.riskLevel === 'high'     ? 'bg-orange-200 text-orange-900' :
-                            item.riskLevel === 'medium'   ? 'bg-yellow-200 text-yellow-900' :
+                            item.riskLevel === 'medium'   ? 'bg-amber-200 text-amber-950' :
                             'bg-green-200 text-green-900'
                           }`}>
                             {item.riskLevel}
