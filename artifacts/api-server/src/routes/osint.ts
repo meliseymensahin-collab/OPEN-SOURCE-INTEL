@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, analysesTable, scheduledScansTable, scanAlertsTable } from "@workspace/db";
 import { desc, eq, and, lte } from "drizzle-orm";
+import { domainToASCII } from "node:url";
 import {
   AnalyzeDomainBody,
   AnalyzeDomainResponse,
@@ -23,6 +24,15 @@ import { analyzeDomain } from "../lib/osint";
 import dns from "node:dns/promises";
 
 const router: IRouter = Router();
+
+function normalizeDomain(raw: string): string {
+  try {
+    const ascii = domainToASCII(raw.trim().toLowerCase().replace(/^https?:\/\//i, ""));
+    return ascii && ascii !== "" ? ascii : raw.trim().toLowerCase();
+  } catch {
+    return raw.trim().toLowerCase();
+  }
+}
 
 function isValidDomain(domain: string): boolean {
   return /^[a-zA-Z0-9][a-zA-Z0-9-_.]{1,253}[a-zA-Z0-9]$/.test(domain) && domain.includes(".");
@@ -78,7 +88,8 @@ router.post("/osint/analyze", async (req, res): Promise<void> => {
     return;
   }
 
-  const { domain, email } = parsed.data;
+  const { email } = parsed.data;
+  const domain = normalizeDomain(parsed.data.domain);
   if (!isValidDomain(domain)) {
     res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
     return;
@@ -124,7 +135,7 @@ router.post("/osint/subdomains", async (req, res): Promise<void> => {
     return;
   }
 
-  const { domain } = parsed.data;
+  const domain = normalizeDomain(parsed.data.domain);
   if (!isValidDomain(domain)) {
     res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
     return;
@@ -171,7 +182,7 @@ router.post("/osint/dns", async (req, res): Promise<void> => {
     return;
   }
 
-  const { domain } = parsed.data;
+  const domain = normalizeDomain(parsed.data.domain);
   if (!isValidDomain(domain)) {
     res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
     return;
@@ -222,7 +233,7 @@ router.post("/osint/ip-info", async (req, res): Promise<void> => {
     return;
   }
 
-  const { domain } = parsed.data;
+  const domain = normalizeDomain(parsed.data.domain);
   if (!isValidDomain(domain)) {
     res.status(400).json({ error: "invalid_domain", message: "Please provide a valid domain name." });
     return;

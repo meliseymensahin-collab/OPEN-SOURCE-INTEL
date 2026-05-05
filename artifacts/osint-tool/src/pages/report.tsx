@@ -103,6 +103,23 @@ export default function Report() {
 
   const pdfFilename = report ? `osint-${report.domain}-${new Date(report.analyzedAt).toISOString().slice(0, 10)}.pdf` : "osint-report.pdf";
 
+  if (analyzeDomain.isError) {
+    const errMsg = (analyzeDomain.error as any)?.data?.message ?? "Analysis failed. Please check the domain and try again.";
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4 max-w-sm">
+          <AlertTriangle className="w-10 h-10 text-amber-700 mx-auto" />
+          <p className="font-mono font-bold text-primary">ANALYSIS FAILED</p>
+          <p className="font-mono text-sm text-muted-foreground">{errMsg}</p>
+          <Button variant="outline" onClick={() => setLocation("/")} className="font-mono">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            BACK
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (analyzeDomain.isPending || !report) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
