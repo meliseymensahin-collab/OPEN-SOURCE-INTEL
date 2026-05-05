@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
+import { ScreenshotPreview } from "@/components/ScreenshotPreview";
 import { 
   useAnalyzeDomain,
   useGetCveDetail,
@@ -272,13 +273,7 @@ export default function Report() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <div className="relative w-full border-t border-border bg-muted/30" style={{ height: 220 }}>
-                    <img
-                      src={report.screenshotUrl}
-                      alt={`Screenshot of ${report.domain}`}
-                      className="w-full h-full object-cover object-top"
-                      onError={(e) => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
-                    />
+                  <ScreenshotPreview url={report.screenshotUrl} domain={report.domain} height={220}>
                     <a
                       href={`https://${report.domain}`}
                       target="_blank"
@@ -288,7 +283,7 @@ export default function Report() {
                       <ExternalLink className="w-3 h-3" />
                       Visit Site
                     </a>
-                  </div>
+                  </ScreenshotPreview>
                 </CardContent>
               </Card>
             )}

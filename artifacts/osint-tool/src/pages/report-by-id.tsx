@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { ReportPDF } from "@/components/ReportPDF";
+import { ScreenshotPreview } from "@/components/ScreenshotPreview";
 import {
   useGetAnalysisById,
   getGetAnalysisByIdQueryKey,
@@ -192,18 +193,12 @@ export default function ReportById() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <div className="relative w-full border-t border-border bg-muted/30" style={{ height: 200 }}>
-                    <img
-                      src={report.screenshotUrl}
-                      alt={`Screenshot of ${report.domain}`}
-                      className="w-full h-full object-cover object-top"
-                      onError={(e) => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
-                    />
+                  <ScreenshotPreview url={report.screenshotUrl} domain={report.domain} height={200}>
                     <a href={`https://${report.domain}`} target="_blank" rel="noopener noreferrer"
                       className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 text-white font-mono text-xs transition-colors">
                       <ExternalLink className="w-3 h-3" />Visit Site
                     </a>
-                  </div>
+                  </ScreenshotPreview>
                 </CardContent>
               </Card>
             )}

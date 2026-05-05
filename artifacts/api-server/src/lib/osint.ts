@@ -1225,7 +1225,7 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     detectTechnologiesFromHttp(domain),
   ]);
 
-  const screenshotUrl = `https://image.thum.io/get/width/1280/crop/800/https://${domain}`;
+  const screenshotUrl = `https://image.thum.io/get/width/1280/crop/800/allowJPG/noanimate/https://${domain}`;
 
   const ipAddress = dnsRecords.find(r => r.type === "A")?.value;
 
