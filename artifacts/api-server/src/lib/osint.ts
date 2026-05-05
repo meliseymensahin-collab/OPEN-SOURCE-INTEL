@@ -1211,21 +1211,36 @@ function buildGraph(domain: string, ipAddress: string | undefined, subdomains: S
   return { nodes, edges };
 }
 
+// ─── Screenshot via microlink.io (free, no API key) ──────────────────────────
+
+async function fetchScreenshotUrl(domain: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(
+      `https://api.microlink.io/?url=https://${domain}&screenshot=true&meta=false`,
+      { signal: AbortSignal.timeout(12_000) }
+    );
+    if (!res.ok) return undefined;
+    const json = await res.json() as { status: string; data?: { screenshot?: { url?: string } } };
+    return json.status === "success" ? (json.data?.screenshot?.url ?? undefined) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // ─── Main entry point ─────────────────────────────────────────────────────────
 
 export async function analyzeDomain(domain: string): Promise<DomainReport> {
   const analyzedAt = new Date().toISOString();
 
-  // Kick off all independent operations in parallel
-  const [dnsRecords, subdomains, ssl, httpSecurityHeaders, httpTechs] = await Promise.all([
+  // Kick off all independent operations in parallel (screenshot included)
+  const [dnsRecords, subdomains, ssl, httpSecurityHeaders, httpTechs, screenshotUrl] = await Promise.all([
     resolveDnsRecords(domain),
     fetchSubdomains(domain),
     getSslInfo(domain),
     getHttpSecurityHeaders(domain),
     detectTechnologiesFromHttp(domain),
+    fetchScreenshotUrl(domain),
   ]);
-
-  const screenshotUrl = `https://image.thum.io/get/width/1280/crop/800/allowJPG/noanimate/https://${domain}`;
 
   const ipAddress = dnsRecords.find(r => r.type === "A")?.value;
 
