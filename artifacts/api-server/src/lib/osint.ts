@@ -904,7 +904,7 @@ async function detectTechnologiesFromHttp(domain: string): Promise<TechInfo[]> {
     if (cookie.includes("laravel_session") || body.includes("Laravel")) techs.push({ category: "Backend Framework", name: "Laravel", confidence: 85 });
 
     // More CMS/platforms
-    if (body.includes("Magento") || body.includes("mage/") || cookie.includes("PHPSESSID") && body.includes("catalog/product")) techs.push({ category: "E-Commerce", name: "Magento", confidence: 85 });
+    if (body.includes("Magento") || body.includes("/mage/requirejs") || body.includes("mage/mage.js") || (cookie.includes("PHPSESSID") && body.includes("catalog/product"))) techs.push({ category: "E-Commerce", name: "Magento", confidence: 85 });
     if (body.includes("Shopify") || body.includes("cdn.shopify.com")) techs.push({ category: "E-Commerce", name: "Shopify", confidence: 95 });
     if (body.includes("PrestaShop") || body.includes("prestashop")) techs.push({ category: "E-Commerce", name: "PrestaShop", confidence: 90 });
     if (body.includes("/typo3/") || body.includes("typo3temp")) techs.push({ category: "CMS", name: "TYPO3", confidence: 90 });
