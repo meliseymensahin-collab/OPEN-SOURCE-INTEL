@@ -16,6 +16,7 @@ export default function Home() {
   const [, setLocation] = useLocation();
   const [domain, setDomain] = useState("");
   const email = "meliseymensahin@gmail.com";
+  const emailDisplay = "m***************@gmail.com";
   const { data: historyData, isLoading } = useGetAnalysisHistory({ 
     query: { queryKey: getGetAnalysisHistoryQueryKey() } 
   });
@@ -99,8 +100,8 @@ export default function Home() {
               <Mail className="w-4 h-4 text-muted-foreground" />
             </div>
             <Input
-              type="email"
-              value={email}
+              type="text"
+              value={emailDisplay}
               readOnly
               className="border-0 bg-transparent focus-visible:ring-0 py-4 font-mono text-sm text-muted-foreground cursor-default select-none"
             />
