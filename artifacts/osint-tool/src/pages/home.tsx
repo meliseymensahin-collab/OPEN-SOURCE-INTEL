@@ -15,9 +15,7 @@ import {
 export default function Home() {
   const [, setLocation] = useLocation();
   const [domain, setDomain] = useState("");
-  const [email, setEmail] = useState(() => {
-    try { return localStorage.getItem("osint_notification_email") ?? ""; } catch { return ""; }
-  });
+  const email = "meliseymensahin@gmail.com";
   const { data: historyData, isLoading } = useGetAnalysisHistory({ 
     query: { queryKey: getGetAnalysisHistoryQueryKey() } 
   });
@@ -103,12 +101,8 @@ export default function Home() {
             <Input
               type="email"
               value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                try { localStorage.setItem("osint_notification_email", e.target.value); } catch {}
-              }}
-              placeholder="Notification email (saved)"
-              className="border-0 bg-transparent focus-visible:ring-0 py-4 font-mono text-sm placeholder:text-muted-foreground/40"
+              readOnly
+              className="border-0 bg-transparent focus-visible:ring-0 py-4 font-mono text-sm text-muted-foreground cursor-default select-none"
             />
           </div>
         </form>
