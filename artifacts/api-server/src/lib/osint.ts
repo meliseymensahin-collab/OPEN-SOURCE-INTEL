@@ -880,7 +880,8 @@ async function detectTechnologiesFromHttp(domain: string): Promise<TechInfo[]> {
 
     // CMS
     if (body.includes("wp-content/") || body.includes("wp-includes/")) {
-      const wpV = body.match(/ver=(\d+\.\d+[.\d]*)/)?.[1];
+      const wpV = body.match(/<meta[^>]+name=["']generator["'][^>]+content=["']WordPress\s+([\d.]+)["']/i)?.[1]
+               ?? body.match(/content=["']WordPress\s+([\d.]+)["']/i)?.[1];
       techs.push({ category: "CMS", name: "WordPress", version: wpV, confidence: 95 });
     }
     if (body.includes("/components/com_") || body.includes("Joomla")) techs.push({ category: "CMS", name: "Joomla", confidence: 90 });
