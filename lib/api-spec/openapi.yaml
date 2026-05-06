@@ -373,7 +373,7 @@ components:
           type: string
         status:
           type: string
-          enum: [active, inactive]
+          enum: [active, inactive, not_found]
       required:
         - name
         - source

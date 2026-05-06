@@ -228,8 +228,9 @@ export default function ReportById() {
               </CardHeader>
               <CardContent>
                 {(() => {
-                  const active = report.subdomains.filter((s: any) => s.status !== 'inactive');
-                  const staleCount = report.subdomains.length - active.length;
+                  const active     = report.subdomains.filter((s: any) => s.status === 'active' || s.status == null);
+                  const notFound   = report.subdomains.filter((s: any) => s.status === 'not_found');
+                  const staleCount = report.subdomains.filter((s: any) => s.status === 'inactive').length;
                   return active.length > 0 ? (
                     <>
                       <div className="overflow-x-auto rounded-md border border-border">
@@ -254,8 +255,13 @@ export default function ReportById() {
                           </TableBody>
                         </Table>
                       </div>
+                      {notFound.length > 0 && (
+                        <p className="text-xs font-mono text-amber-700/70 mt-2">
+                          + {notFound.length} subdomain(s) DNS'te var ama HTTP 404 döndürüyor (erişilemiyor)
+                        </p>
+                      )}
                       {staleCount > 0 && (
-                        <p className="text-xs font-mono text-muted-foreground/60 mt-2">
+                        <p className="text-xs font-mono text-muted-foreground/60 mt-1">
                           + {staleCount} stale record(s) hidden (unresolvable)
                         </p>
                       )}

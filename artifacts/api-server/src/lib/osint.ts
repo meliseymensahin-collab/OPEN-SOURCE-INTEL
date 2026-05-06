@@ -14,7 +14,7 @@ export interface Subdomain {
   ip?: string;
   source: string;
   firstSeen?: string;
-  status?: "active" | "inactive";
+  status?: "active" | "inactive" | "not_found";
 }
 
 export interface TechInfo {
@@ -1442,25 +1442,42 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     ipAddress ? checkBlacklists(ipAddress)  : Promise.resolve([]),
   ]);
 
-  // Enrich subdomains with IPs — mark non-resolving ones as inactive instead of dropping
+  // Enrich subdomains with IPs and HTTP status
   const enrichedSubdomains = await Promise.all(
     subdomains.slice(0, 30).map(async (sub) => {
+      // 1) DNS resolution
+      let ip: string | undefined;
+      let dnsOk = false;
       try {
         const ips = await dns.resolve4(sub.name);
-        return { ...sub, ip: ips[0], status: "active" as const };
+        ip = ips[0]; dnsOk = true;
       } catch {
-        try {
-          await dns.resolve6(sub.name);
-          return { ...sub, status: "active" as const };
-        } catch {
-          try {
-            await dns.resolveCname(sub.name);
-            return { ...sub, status: "active" as const };
-          } catch {
-            return { ...sub, status: "inactive" as const }; // stale passive DNS — show but flag it
-          }
+        try { await dns.resolve6(sub.name); dnsOk = true; } catch {
+          try { await dns.resolveCname(sub.name); dnsOk = true; } catch {}
         }
       }
+      if (!dnsOk) return { ...sub, status: "inactive" as const };
+
+      // 2) Quick HTTP check — mark 404/410 as not_found
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4000);
+        const r = await fetch(`https://${sub.name}`, {
+          method: "HEAD", signal: ctrl.signal, redirect: "follow",
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; OSINTBot/1.0)" },
+        }).catch(() =>
+          fetch(`http://${sub.name}`, {
+            method: "HEAD", signal: ctrl.signal, redirect: "follow",
+            headers: { "User-Agent": "Mozilla/5.0 (compatible; OSINTBot/1.0)" },
+          })
+        );
+        clearTimeout(t);
+        if (r.status === 404 || r.status === 410) {
+          return { ...sub, ip, status: "not_found" as const };
+        }
+      } catch { /* network error = treat as active, might just block HEAD */ }
+
+      return { ...sub, ip, status: "active" as const };
     })
   );
 

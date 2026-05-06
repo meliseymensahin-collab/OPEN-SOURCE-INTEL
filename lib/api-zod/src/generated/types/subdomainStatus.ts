@@ -12,4 +12,5 @@ export type SubdomainStatus =
 export const SubdomainStatus = {
   active: "active",
   inactive: "inactive",
+  not_found: "not_found",
 } as const;
