@@ -359,10 +359,9 @@ export default function Report() {
               </CardHeader>
               <CardContent>
                 {(() => {
-                  const active     = report.subdomains.filter((s: any) => s.status === 'active' || s.status == null);
-                  const notFound   = report.subdomains.filter((s: any) => s.status === 'not_found');
+                  const visible    = report.subdomains.filter((s: any) => s.status !== 'inactive');
                   const staleCount = report.subdomains.filter((s: any) => s.status === 'inactive').length;
-                  return active.length > 0 ? (
+                  return visible.length > 0 ? (
                     <>
                       <div className="overflow-x-auto rounded-md border border-border">
                         <Table>
@@ -371,29 +370,34 @@ export default function Report() {
                               <TableHead className="font-mono font-bold">Subdomain</TableHead>
                               <TableHead className="font-mono font-bold">IP Address</TableHead>
                               <TableHead className="font-mono font-bold">Kaynak</TableHead>
+                              <TableHead className="font-mono font-bold">Durum</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {active.map((sub: any, i: number) => (
-                              <TableRow key={i} className="hover:bg-muted/30">
-                                <TableCell className="font-mono font-medium text-primary/90">{sub.name}</TableCell>
-                                <TableCell className="font-mono text-muted-foreground">{sub.ip || '-'}</TableCell>
-                                <TableCell className="font-mono text-xs">
-                                  <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
-                                </TableCell>
-                              </TableRow>
-                            ))}
+                            {visible.map((sub: any, i: number) => {
+                              const isNoHttp = sub.status === 'not_found';
+                              return (
+                                <TableRow key={i} className={isNoHttp ? "hover:bg-amber-50/30 opacity-80" : "hover:bg-muted/30"}>
+                                  <TableCell className={`font-mono font-medium ${isNoHttp ? 'text-amber-800/80' : 'text-primary/90'}`}>{sub.name}</TableCell>
+                                  <TableCell className="font-mono text-muted-foreground">{sub.ip || '-'}</TableCell>
+                                  <TableCell className="font-mono text-xs">
+                                    <Badge variant="outline" className="border-border/50 text-muted-foreground">{sub.source}</Badge>
+                                  </TableCell>
+                                  <TableCell className="font-mono text-xs">
+                                    {isNoHttp
+                                      ? <Badge variant="outline" className="border-amber-400/60 text-amber-700 bg-amber-50/50">HTTP 404</Badge>
+                                      : <Badge variant="outline" className="border-green-400/60 text-green-700 bg-green-50/50">active</Badge>
+                                    }
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
                           </TableBody>
                         </Table>
                       </div>
-                      {notFound.length > 0 && (
-                        <p className="text-xs font-mono text-amber-700/70 mt-2">
-                          + {notFound.length} subdomain(s) DNS'te var ama HTTP 404 döndürüyor (erişilemiyor)
-                        </p>
-                      )}
                       {staleCount > 0 && (
-                        <p className="text-xs font-mono text-muted-foreground/60 mt-1">
-                          + {staleCount} stale record(s) hidden (unresolvable)
+                        <p className="text-xs font-mono text-muted-foreground/60 mt-2">
+                          + {staleCount} stale record(s) hidden (DNS çözümlenemiyor)
                         </p>
                       )}
                     </>
