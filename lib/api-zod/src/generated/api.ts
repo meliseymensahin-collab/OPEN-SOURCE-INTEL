@@ -162,6 +162,16 @@ export const AnalyzeDomainResponse = zod.object({
       }),
     )
     .optional(),
+  phoneNumbers: zod.array(zod.string()).optional(),
+  blacklistResults: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        listed: zod.boolean(),
+        description: zod.string(),
+      }),
+    )
+    .optional(),
 });
 
 /**
@@ -401,6 +411,16 @@ export const GetAnalysisByIdResponse = zod.object({
         points: zod.number(),
         maxPoints: zod.number(),
         status: zod.enum(["pass", "fail", "partial"]),
+      }),
+    )
+    .optional(),
+  phoneNumbers: zod.array(zod.string()).optional(),
+  blacklistResults: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        listed: zod.boolean(),
+        description: zod.string(),
       }),
     )
     .optional(),

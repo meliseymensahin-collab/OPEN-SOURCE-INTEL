@@ -577,6 +577,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScoreBreakdownItem"
+        phoneNumbers:
+          type: array
+          items:
+            type: string
+        blacklistResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlacklistResult"
       required:
         - domain
         - analyzedAt
@@ -663,6 +671,20 @@ components:
         - points
         - maxPoints
         - status
+
+    BlacklistResult:
+      type: object
+      properties:
+        name:
+          type: string
+        listed:
+          type: boolean
+        description:
+          type: string
+      required:
+        - name
+        - listed
+        - description
 
     SubdomainsResponse:
       type: object

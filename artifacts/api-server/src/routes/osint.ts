@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, analysesTable, scheduledScansTable, scanAlertsTable } from "@workspace/db";
-import { desc, eq, and, lte } from "drizzle-orm";
+import { desc, eq, and, lte, count } from "drizzle-orm";
 import {
   AnalyzeDomainBody,
   AnalyzeDomainResponse,
@@ -386,8 +386,8 @@ router.get("/osint/history/:id", async (req, res): Promise<void> => {
 
 router.get("/osint/history", async (req, res): Promise<void> => {
   try {
-    const rows = await db
-      .select({
+    const [rows, [{ total }]] = await Promise.all([
+      db.select({
         id: analysesTable.id,
         domain: analysesTable.domain,
         analyzedAt: analysesTable.analyzedAt,
@@ -396,7 +396,9 @@ router.get("/osint/history", async (req, res): Promise<void> => {
       })
       .from(analysesTable)
       .orderBy(desc(analysesTable.analyzedAt))
-      .limit(20);
+      .limit(20),
+      db.select({ total: count() }).from(analysesTable),
+    ]);
 
     const items = rows.map(r => ({
       id: r.id,
@@ -406,7 +408,7 @@ router.get("/osint/history", async (req, res): Promise<void> => {
       overallScore: r.overallScore,
     }));
 
-    res.json(GetAnalysisHistoryResponse.parse({ items, total: items.length }));
+    res.json(GetAnalysisHistoryResponse.parse({ items, total }));
   } catch (err) {
     req.log.error({ err }, "Failed to fetch history");
     res.json(GetAnalysisHistoryResponse.parse({ items: [], total: 0 }));

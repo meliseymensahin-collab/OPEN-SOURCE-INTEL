@@ -197,6 +197,12 @@ export interface ScoreBreakdownItem {
   status: ScoreBreakdownItemStatus;
 }
 
+export interface BlacklistResult {
+  name: string;
+  listed: boolean;
+  description: string;
+}
+
 export interface DomainReport {
   domain: string;
   analyzedAt: string;
@@ -226,6 +232,8 @@ export interface DomainReport {
   cloudInfrastructure?: CloudService[];
   emailBreaches?: EmailBreach[];
   scoreBreakdown?: ScoreBreakdownItem[];
+  phoneNumbers?: string[];
+  blacklistResults?: BlacklistResult[];
 }
 
 export interface SubdomainsResponse {

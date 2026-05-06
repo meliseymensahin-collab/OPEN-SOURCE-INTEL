@@ -8,6 +8,7 @@
 
 export * from "./alertList";
 export * from "./analyzeRequest";
+export * from "./blacklistResult";
 export * from "./cloudService";
 export * from "./createScheduleRequest";
 export * from "./createScheduleRequestFrequency";

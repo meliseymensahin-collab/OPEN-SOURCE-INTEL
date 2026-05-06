@@ -5,6 +5,7 @@
  * OSINT Domain Analysis API
  * OpenAPI spec version: 0.1.0
  */
+import type { BlacklistResult } from "./blacklistResult";
 import type { CloudService } from "./cloudService";
 import type { DnsRecord } from "./dnsRecord";
 import type { DomainReportOpenPortsItem } from "./domainReportOpenPortsItem";
@@ -48,4 +49,6 @@ export interface DomainReport {
   cloudInfrastructure?: CloudService[];
   emailBreaches?: EmailBreach[];
   scoreBreakdown?: ScoreBreakdownItem[];
+  phoneNumbers?: string[];
+  blacklistResults?: BlacklistResult[];
 }

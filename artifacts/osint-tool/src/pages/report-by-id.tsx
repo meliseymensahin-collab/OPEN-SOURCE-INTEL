@@ -466,6 +466,38 @@ export default function ReportById() {
               ))}
             </div>
 
+            {/* Blacklist Results */}
+            {report.blacklistResults && report.blacklistResults.length > 0 && (
+              <Card className="border-border bg-card/50">
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4" />IP REPUTATION / BLACKLISTS
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    {report.blacklistResults.filter(b => b.listed).length} listing(s) found across {report.blacklistResults.length} sources
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {report.blacklistResults.map((bl, i) => (
+                      <div key={i} className={`flex items-start gap-3 p-3 rounded-lg border ${bl.listed ? 'border-red-400/50 bg-red-50/10' : 'border-border/40 bg-muted/20'}`}>
+                        {bl.listed
+                          ? <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                          : <CheckCircle className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />}
+                        <div>
+                          <div className="font-mono font-bold text-sm">{bl.name}</div>
+                          <div className={`font-mono text-xs ${bl.listed ? 'text-red-500 font-semibold' : 'text-muted-foreground'}`}>
+                            {bl.listed ? 'LISTED' : 'Clean'}
+                          </div>
+                          <div className="font-mono text-[10px] text-muted-foreground/70 mt-0.5">{bl.description}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* HTTP Security Headers */}
             {report.httpSecurityHeaders && report.httpSecurityHeaders.length > 0 && (
               <Card className="border-border bg-card/50">

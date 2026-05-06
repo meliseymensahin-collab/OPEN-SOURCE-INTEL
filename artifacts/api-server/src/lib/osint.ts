@@ -78,6 +78,12 @@ export interface ScoreBreakdownItem {
   status: "pass" | "fail" | "partial";
 }
 
+export interface BlacklistResult {
+  name: string;
+  listed: boolean;
+  description: string;
+}
+
 export interface GraphNode {
   id: string;
   label: string;
@@ -129,6 +135,8 @@ export interface DomainReport {
   cloudInfrastructure?: CloudService[];
   emailBreaches?: EmailBreach[];
   scoreBreakdown?: ScoreBreakdownItem[];
+  phoneNumbers?: string[];
+  blacklistResults?: BlacklistResult[];
 }
 
 // ─── Shodan ──────────────────────────────────────────────────────────────────
@@ -1008,10 +1016,16 @@ function buildScoreBreakdown(checks: SecurityCheck[], ssl: SslInfo | undefined, 
   const netFinal  = vulnCheck?.status === "fail" ? Math.floor(netBase * 0.5) : netBase;
   items.push({ category: "Network Security (20%)", item: "Open Port Exposure", points: netFinal, maxPoints: 20, status: portCheck?.status === "fail" ? "fail" : portCheck?.status === "warning" ? "partial" : "pass" });
 
-  // HTTP Headers bonus note
+  // HTTP Headers — 20 points max
   if (httpHeaders.length > 0) {
-    const missing = httpHeaders.filter(h => !h.present && h.severity === "high").length;
-    items.push({ category: "HTTP Headers", item: `Security Headers (${httpHeaders.filter(h => h.present).length}/${httpHeaders.length} present)`, points: 0, maxPoints: 0, status: missing === 0 ? "pass" : missing <= 1 ? "partial" : "fail" });
+    const highHeaders   = httpHeaders.filter(h => h.severity === "high");
+    const mediumHeaders = httpHeaders.filter(h => h.severity === "medium");
+    const highPts   = highHeaders.filter(h => h.present).length * 7;   // 2 × 7 = 14
+    const mediumPts = mediumHeaders.filter(h => h.present).length * 3;  // 2 × 3 = 6
+    const pts = Math.min(highPts + mediumPts, 20);
+    const missingHigh = highHeaders.filter(h => !h.present).length;
+    const status: ScoreBreakdownItem["status"] = missingHigh === 0 ? "pass" : missingHigh === 1 ? "partial" : "fail";
+    items.push({ category: "HTTP Headers (bonus)", item: `Security Headers (${httpHeaders.filter(h => h.present).length}/${httpHeaders.length} present)`, points: pts, maxPoints: 20, status });
   }
 
   return items;
@@ -1227,27 +1241,94 @@ async function fetchScreenshotUrl(domain: string): Promise<string | undefined> {
   }
 }
 
+// ─── DNS Blacklist check ──────────────────────────────────────────────────────
+
+const DNSBLS: { zone: string; name: string; description: string }[] = [
+  { zone: "zen.spamhaus.org",      name: "Spamhaus ZEN",    description: "Combined spam/exploit block list (Spamhaus)" },
+  { zone: "bl.spamcop.net",        name: "SpamCop",         description: "Community spam reporting network" },
+  { zone: "dnsbl.sorbs.net",       name: "SORBS",           description: "Spam and Open Relay Blocking System" },
+  { zone: "b.barracudacentral.org",name: "Barracuda",       description: "Barracuda reputation block list" },
+  { zone: "dnsbl-1.uceprotect.net",name: "UCEPROTECT L1",  description: "Individual spam source block list" },
+];
+
+async function checkBlacklists(ip: string): Promise<BlacklistResult[]> {
+  if (!ip) return [];
+  const parts = ip.split(".").reverse().join(".");
+  const results = await Promise.allSettled(
+    DNSBLS.map(async ({ zone, name, description }) => {
+      try {
+        await dns.resolve4(`${parts}.${zone}`);
+        return { name, listed: true, description };
+      } catch {
+        return { name, listed: false, description };
+      }
+    })
+  );
+  return results.map((r, i) =>
+    r.status === "fulfilled" ? r.value : { name: DNSBLS[i].name, listed: false, description: DNSBLS[i].description }
+  );
+}
+
+// ─── Phone number extraction ──────────────────────────────────────────────────
+
+async function extractPhoneNumbers(domain: string): Promise<string[]> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    let res: Response | undefined;
+    try {
+      res = await fetch(`https://${domain}`, { signal: controller.signal, redirect: "follow" });
+    } catch {
+      try { res = await fetch(`http://${domain}`, { signal: controller.signal, redirect: "follow" }); } catch {}
+    }
+    clearTimeout(timer);
+    if (!res) return [];
+    const body = await res.text().catch(() => "");
+    // Strip HTML tags for cleaner matching
+    const text = body.replace(/<[^>]+>/g, " ");
+    const patterns = [
+      /\+90[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}/g, // +90 XXX XXX XX XX
+      /0\s?\(?\d{3}\)?[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}/g,             // 0 (XXX) XXX XX XX
+      /\(0\d{3}\)[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}/g,              // (0XXX) XXX XX XX
+      /0\d{3}[\s\-]\d{7}/g,                                              // 0XXX XXXXXXX
+    ];
+    const found = new Set<string>();
+    for (const pat of patterns) {
+      const matches = text.match(pat) ?? [];
+      for (const m of matches) {
+        const cleaned = m.trim().replace(/\s+/g, " ");
+        if (cleaned.length >= 10) found.add(cleaned);
+      }
+    }
+    return [...found].slice(0, 10);
+  } catch {
+    return [];
+  }
+}
+
 // ─── Main entry point ─────────────────────────────────────────────────────────
 
 export async function analyzeDomain(domain: string): Promise<DomainReport> {
   const analyzedAt = new Date().toISOString();
 
   // Kick off all independent operations in parallel (screenshot included)
-  const [dnsRecords, subdomains, ssl, httpSecurityHeaders, httpTechs, screenshotUrl] = await Promise.all([
+  const [dnsRecords, subdomains, ssl, httpSecurityHeaders, httpTechs, screenshotUrl, phoneNumbers] = await Promise.all([
     resolveDnsRecords(domain),
     fetchSubdomains(domain),
     getSslInfo(domain),
     getHttpSecurityHeaders(domain),
     detectTechnologiesFromHttp(domain),
     fetchScreenshotUrl(domain),
+    extractPhoneNumbers(domain),
   ]);
 
   const ipAddress = dnsRecords.find(r => r.type === "A")?.value;
 
-  // Query Shodan and ipapi in parallel once we have the IP
-  const [shodan, ipInfo] = await Promise.all([
-    ipAddress ? queryShodan(ipAddress) : Promise.resolve(null),
-    ipAddress ? getIpInfo(ipAddress)   : Promise.resolve({}),
+  // Query Shodan, ipapi and blacklists in parallel once we have the IP
+  const [shodan, ipInfo, blacklistResults] = await Promise.all([
+    ipAddress ? queryShodan(ipAddress)      : Promise.resolve(null),
+    ipAddress ? getIpInfo(ipAddress)        : Promise.resolve({}),
+    ipAddress ? checkBlacklists(ipAddress)  : Promise.resolve([]),
   ]);
 
   // Enrich subdomains with IPs — mark non-resolving ones as inactive instead of dropping
@@ -1377,5 +1458,7 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
     cloudInfrastructure,
     emailBreaches,
     scoreBreakdown,
+    phoneNumbers: phoneNumbers.length > 0 ? phoneNumbers : undefined,
+    blacklistResults: blacklistResults.length > 0 ? blacklistResults : undefined,
   };
 }
