@@ -1458,24 +1458,38 @@ export async function analyzeDomain(domain: string): Promise<DomainReport> {
       }
       if (!dnsOk) return { ...sub, status: "inactive" as const };
 
-      // 2) Quick HTTP check — mark 404/410 as not_found
+      // 2) HTTP reachability check — only mark not_found if HTTPS connects and returns 404/410.
+      //    If HTTPS throws (SSL mismatch, connection refused) → active (service exists, just no web).
+      //    If HTTP 404 without a successful HTTPS → active (could be mail/DNS/other non-web service).
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 4000);
-        const r = await fetch(`https://${sub.name}`, {
-          method: "HEAD", signal: ctrl.signal, redirect: "follow",
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; OSINTBot/1.0)" },
-        }).catch(() =>
-          fetch(`http://${sub.name}`, {
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        let httpsOk = false;
+        let status = 0;
+        try {
+          const r = await fetch(`https://${sub.name}`, {
             method: "HEAD", signal: ctrl.signal, redirect: "follow",
             headers: { "User-Agent": "Mozilla/5.0 (compatible; OSINTBot/1.0)" },
-          })
-        );
+          });
+          httpsOk = true;
+          status = r.status;
+        } catch {
+          // HTTPS failed (SSL error, refused, etc.) — try plain HTTP
+          try {
+            const r2 = await fetch(`http://${sub.name}`, {
+              method: "HEAD", signal: ctrl.signal, redirect: "follow",
+              headers: { "User-Agent": "Mozilla/5.0 (compatible; OSINTBot/1.0)" },
+            });
+            // Only count as not_found if HTTP also succeeds and explicitly says 404/410
+            httpsOk = false; status = r2.status;
+          } catch { /* both protocols failed — treat as active (firewall / non-HTTP service) */ }
+        }
         clearTimeout(t);
-        if (r.status === 404 || r.status === 410) {
+        // not_found only when HTTPS connected and returned 404/410
+        if (httpsOk && (status === 404 || status === 410)) {
           return { ...sub, ip, status: "not_found" as const };
         }
-      } catch { /* network error = treat as active, might just block HEAD */ }
+      } catch { /* outer guard — treat as active */ }
 
       return { ...sub, ip, status: "active" as const };
     })
