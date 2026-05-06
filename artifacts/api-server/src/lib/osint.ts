@@ -1,5 +1,6 @@
 import dns from "node:dns/promises";
 import https from "node:https";
+import tls from "node:tls";
 import { logger } from "./logger";
 
 export interface DnsRecord {
@@ -1127,19 +1128,28 @@ async function getIpInfo(ip: string): Promise<{
 
 async function getSslInfoFromHost(host: string): Promise<SslInfo | undefined> {
   return new Promise((resolve) => {
-    const req = https.request({ host, port: 443, method: "HEAD", rejectUnauthorized: false, servername: host }, (res) => {
-      const cert = (res.socket as any).getPeerCertificate?.();
-      if (!cert || !cert.valid_from) { resolve(undefined); return; }
-      try {
-        const validTo = new Date(cert.valid_to);
-        const daysRemaining = Math.floor((validTo.getTime() - Date.now()) / 86400000);
-        const issuer = cert.issuer?.O || cert.issuer?.CN || "Unknown";
-        resolve({ issuer, validFrom: new Date(cert.valid_from).toISOString(), validTo: validTo.toISOString(), daysRemaining, grade: daysRemaining > 60 ? "A" : daysRemaining > 0 ? "B" : "F" });
-      } catch { resolve(undefined); }
-    });
-    req.on("error", () => resolve(undefined));
-    req.setTimeout(10000, () => { req.destroy(); resolve(undefined); });
-    req.end();
+    const socket = tls.connect(
+      { host, port: 443, servername: host, rejectUnauthorized: false, timeout: 10000 },
+      () => {
+        try {
+          const cert = socket.getPeerCertificate();
+          socket.destroy();
+          if (!cert || !cert.valid_from) { resolve(undefined); return; }
+          const validTo = new Date(cert.valid_to);
+          const daysRemaining = Math.floor((validTo.getTime() - Date.now()) / 86400000);
+          const issuer = cert.issuer?.O || cert.issuer?.CN || "Unknown";
+          resolve({
+            issuer,
+            validFrom: new Date(cert.valid_from).toISOString(),
+            validTo: validTo.toISOString(),
+            daysRemaining,
+            grade: daysRemaining > 60 ? "A" : daysRemaining > 0 ? "B" : "F",
+          });
+        } catch { socket.destroy(); resolve(undefined); }
+      }
+    );
+    socket.on("error", () => resolve(undefined));
+    socket.setTimeout(10000, () => { socket.destroy(); resolve(undefined); });
   });
 }
 

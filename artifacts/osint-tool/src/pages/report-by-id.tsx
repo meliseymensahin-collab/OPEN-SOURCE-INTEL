@@ -466,6 +466,44 @@ export default function ReportById() {
               ))}
             </div>
 
+            {/* SSL Certificate */}
+            {report.ssl && (
+              <Card className="border-border bg-card/50">
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center gap-2">
+                    <Lock className="w-4 h-4" />SSL/TLS CERTIFICATE
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">Issuer</span>
+                    <span className="col-span-2 font-mono text-sm">{report.ssl.issuer}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">Valid From</span>
+                    <span className="col-span-2 font-mono text-sm">{new Date(report.ssl.validFrom).toLocaleDateString()}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 py-2 border-b border-border/50">
+                    <span className="text-muted-foreground font-mono text-sm">Valid To</span>
+                    <span className="col-span-2 font-mono text-sm flex items-center gap-2">
+                      {new Date(report.ssl.validTo).toLocaleDateString()}
+                      {report.ssl.daysRemaining && (
+                        <Badge variant="outline" className={`${report.ssl.daysRemaining < 30 ? 'text-destructive border-destructive' : 'text-green-500 border-green-500'}`}>
+                          {report.ssl.daysRemaining} days left
+                        </Badge>
+                      )}
+                    </span>
+                  </div>
+                  {report.ssl.grade && (
+                    <div className="grid grid-cols-3 gap-2 py-2">
+                      <span className="text-muted-foreground font-mono text-sm">Grade</span>
+                      <span className="col-span-2 font-mono font-bold text-lg text-primary">{report.ssl.grade}</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Blacklist Results */}
             {report.blacklistResults && report.blacklistResults.length > 0 && (
               <Card className="border-border bg-card/50">
