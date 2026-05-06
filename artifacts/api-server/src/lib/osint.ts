@@ -901,6 +901,50 @@ async function detectTechnologiesFromHttp(domain: string): Promise<TechInfo[]> {
     if (body.includes("woocommerce")) techs.push({ category: "E-Commerce", name: "WooCommerce", confidence: 95 });
     if (body.includes("csrfmiddlewaretoken")) techs.push({ category: "Backend Framework", name: "Django", confidence: 80 });
     if (cookie.includes("laravel_session") || body.includes("Laravel")) techs.push({ category: "Backend Framework", name: "Laravel", confidence: 85 });
+
+    // More CMS/platforms
+    if (body.includes("Magento") || body.includes("mage/") || cookie.includes("PHPSESSID") && body.includes("catalog/product")) techs.push({ category: "E-Commerce", name: "Magento", confidence: 85 });
+    if (body.includes("Shopify") || body.includes("cdn.shopify.com")) techs.push({ category: "E-Commerce", name: "Shopify", confidence: 95 });
+    if (body.includes("PrestaShop") || body.includes("prestashop")) techs.push({ category: "E-Commerce", name: "PrestaShop", confidence: 90 });
+    if (body.includes("/typo3/") || body.includes("typo3temp")) techs.push({ category: "CMS", name: "TYPO3", confidence: 90 });
+    if (body.includes("ghost-url") || body.includes("ghost/api")) techs.push({ category: "CMS", name: "Ghost", confidence: 90 });
+    if (body.includes("/craft/") || body.includes("craftcms")) techs.push({ category: "CMS", name: "Craft CMS", confidence: 85 });
+    if (body.includes("squarespace") || body.includes("static.squarespace.com")) techs.push({ category: "CMS", name: "Squarespace", confidence: 95 });
+    if (body.includes("cdn.wix.com") || body.includes("wixstatic.com")) techs.push({ category: "CMS", name: "Wix", confidence: 95 });
+    if (body.includes("webflow.io") || body.includes("assets.website-files.com")) techs.push({ category: "CMS", name: "Webflow", confidence: 95 });
+
+    // More JS frameworks
+    if (/gatsby-image|gatsby-plugin|___gatsby/i.test(body)) techs.push({ category: "Frontend Framework", name: "Gatsby", confidence: 90 });
+    if (body.includes("svelte") || body.includes("__svelte")) techs.push({ category: "Frontend Framework", name: "Svelte", confidence: 80 });
+    if (body.includes("ember.js") || body.includes("Ember.")) techs.push({ category: "Frontend Framework", name: "Ember.js", confidence: 85 });
+
+    // Analytics & marketing
+    if (body.includes("google-analytics.com/ga.js") || /ga\(['"]send['"]/i.test(body)) techs.push({ category: "Analytics", name: "Google Analytics (UA)", confidence: 90 });
+    if (body.includes("googletagmanager.com")) techs.push({ category: "Tag Manager", name: "Google Tag Manager", confidence: 95 });
+    if (body.includes("hotjar.com") || body.includes("_hjSettings")) techs.push({ category: "Analytics", name: "Hotjar", confidence: 95 });
+    if (body.includes("clarity.ms") || body.includes("microsoft.clarity")) techs.push({ category: "Analytics", name: "Microsoft Clarity", confidence: 95 });
+    if (body.includes("facebook.net/en_US/fbevents.js") || body.includes("fbq(")) techs.push({ category: "Marketing", name: "Facebook Pixel", confidence: 90 });
+    if (body.includes("connect.facebook.net")) techs.push({ category: "Social", name: "Facebook SDK", confidence: 85 });
+
+    // CDN/Asset delivery
+    if (body.includes("cdn.jsdelivr.net")) techs.push({ category: "CDN", name: "jsDelivr", confidence: 85 });
+    if (body.includes("cdnjs.cloudflare.com")) techs.push({ category: "CDN", name: "Cloudflare CDN", confidence: 85 });
+    if (body.includes("fonts.googleapis.com")) techs.push({ category: "Fonts", name: "Google Fonts", confidence: 99 });
+    if (body.includes("use.fontawesome.com") || body.includes("font-awesome")) techs.push({ category: "Icons", name: "Font Awesome", confidence: 90 });
+
+    // Turkish-specific & gov
+    if (body.includes("turkiye.gov.tr") || body.includes("e-devlet")) techs.push({ category: "Integration", name: "e-Devlet (Turkish Gov)", confidence: 90 });
+    if (/simge\.gov\.tr|belediye\.gov\.tr/i.test(body)) techs.push({ category: "Platform", name: "Municipal Gov Portal", confidence: 85 });
+
+    // Cookie-based detection
+    if (cookie.includes("ASPSESSIONID") || cookie.includes("ASP.NET")) techs.push({ category: "Backend Framework", name: "ASP.NET", confidence: 80 });
+    if (cookie.includes("JSESSIONID")) techs.push({ category: "Backend Language", name: "Java", confidence: 80 });
+    if (cookie.includes("rack.session") || cookie.includes("_session_id")) techs.push({ category: "Backend Framework", name: "Ruby on Rails", confidence: 75 });
+
+    // Security / WAF
+    if (res.headers.has("x-sucuri-id") || res.headers.has("x-sucuri-cache")) techs.push({ category: "WAF", name: "Sucuri WAF", confidence: 99 });
+    if (res.headers.has("cf-ray")) techs.push({ category: "CDN/WAF", name: "Cloudflare", confidence: 99 });
+    if (res.headers.has("x-cache") && /varnish/i.test(res.headers.get("x-cache") ?? "")) techs.push({ category: "Cache", name: "Varnish", confidence: 95 });
   } catch { /* silent */ }
   return techs;
 }
@@ -1271,36 +1315,92 @@ async function checkBlacklists(ip: string): Promise<BlacklistResult[]> {
 
 // ─── Phone number extraction ──────────────────────────────────────────────────
 
-async function extractPhoneNumbers(domain: string): Promise<string[]> {
+async function fetchPageBody(url: string, timeoutMs = 8000): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    let res: Response | undefined;
-    try {
-      res = await fetch(`https://${domain}`, { signal: controller.signal, redirect: "follow" });
-    } catch {
-      try { res = await fetch(`http://${domain}`, { signal: controller.signal, redirect: "follow" }); } catch {}
-    }
+    const res = await fetch(url, {
+      signal: controller.signal,
+      redirect: "follow",
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; OSINTBot/1.0)" },
+    });
+    return await res.text().catch(() => "");
+  } catch {
+    return "";
+  } finally {
     clearTimeout(timer);
-    if (!res) return [];
-    const body = await res.text().catch(() => "");
-    // Strip HTML tags for cleaner matching
-    const text = body.replace(/<[^>]+>/g, " ");
-    const patterns = [
-      /\+90[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}/g, // +90 XXX XXX XX XX
-      /0\s?\(?\d{3}\)?[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}/g,             // 0 (XXX) XXX XX XX
-      /\(0\d{3}\)[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}/g,              // (0XXX) XXX XX XX
-      /0\d{3}[\s\-]\d{7}/g,                                              // 0XXX XXXXXXX
-    ];
-    const found = new Set<string>();
-    for (const pat of patterns) {
-      const matches = text.match(pat) ?? [];
-      for (const m of matches) {
-        const cleaned = m.trim().replace(/\s+/g, " ");
-        if (cleaned.length >= 10) found.add(cleaned);
+  }
+}
+
+function parsePhoneNumbersFromHtml(html: string): string[] {
+  const found = new Set<string>();
+
+  // 1) Extract tel: href links — most reliable
+  const telHrefs = html.matchAll(/href="tel:([^"]+)"/gi);
+  for (const m of telHrefs) {
+    const raw = m[1].replace(/[^\d+]/g, "");
+    if (raw.length >= 10) {
+      // Normalize to readable format
+      if (raw.startsWith("+90") && raw.length === 13) {
+        found.add(`+90 ${raw.slice(3, 6)} ${raw.slice(6, 9)} ${raw.slice(9, 11)} ${raw.slice(11)}`);
+      } else if (raw.startsWith("90") && raw.length === 12) {
+        found.add(`+90 ${raw.slice(2, 5)} ${raw.slice(5, 8)} ${raw.slice(8, 10)} ${raw.slice(10)}`);
+      } else if (raw.startsWith("0") && raw.length === 11) {
+        found.add(`0${raw.slice(1, 4)} ${raw.slice(4, 7)} ${raw.slice(7, 9)} ${raw.slice(9)}`);
+      } else {
+        found.add(raw);
       }
     }
-    return [...found].slice(0, 10);
+  }
+
+  // 2) Fallback: regex on stripped text
+  const text = html.replace(/<[^>]+>/g, " ");
+  const patterns = [
+    /\+90[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}/g,
+    /0\s?\(?\d{3}\)?[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}/g,
+    /\(0\d{3}\)[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}/g,
+    /0\d{3}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}/g,
+  ];
+  for (const pat of patterns) {
+    const matches = text.match(pat) ?? [];
+    for (const m of matches) {
+      const cleaned = m.trim().replace(/\s+/g, " ");
+      if (cleaned.length >= 10) found.add(cleaned);
+    }
+  }
+
+  // Deduplicate by digits-only key to avoid "0212 410 06 00" and "0(212) 410 06 00" both appearing
+  const seen = new Map<string, string>();
+  for (const num of found) {
+    const key = num.replace(/\D/g, "");
+    if (!seen.has(key)) seen.set(key, num);
+  }
+  return [...seen.values()].slice(0, 10);
+}
+
+async function extractPhoneNumbers(domain: string): Promise<string[]> {
+  try {
+    // Try homepage (HTTPS first, then HTTP)
+    let homeBody = await fetchPageBody(`https://${domain}`);
+    if (!homeBody) homeBody = await fetchPageBody(`http://${domain}`);
+
+    const fromHome = parsePhoneNumbersFromHtml(homeBody);
+    if (fromHome.length >= 3) return fromHome;
+
+    // Also try contact/iletisim page for more numbers
+    const contactPaths = ["/iletisim", "/contact", "/iletisim.html", "/bize-ulasin"];
+    for (const path of contactPaths) {
+      let contactBody = await fetchPageBody(`https://${domain}${path}`, 6000);
+      if (!contactBody) contactBody = await fetchPageBody(`http://${domain}${path}`, 6000);
+      if (contactBody) {
+        const fromContact = parsePhoneNumbersFromHtml(contactBody);
+        // Merge with home results
+        const merged = new Set([...fromHome, ...fromContact]);
+        if (merged.size > 0) return [...merged].slice(0, 10);
+      }
+    }
+
+    return fromHome;
   } catch {
     return [];
   }

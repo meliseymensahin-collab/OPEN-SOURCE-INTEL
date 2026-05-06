@@ -540,6 +540,29 @@ export default function ReportById() {
 
           {/* ── EXPOSURE ── */}
           <TabsContent value="exposure" className="space-y-6 mt-0">
+
+            {/* Phone Numbers */}
+            {report.phoneNumbers && report.phoneNumbers.length > 0 && (
+              <Card className="border-border bg-card/50">
+                <CardHeader>
+                  <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center">
+                    <Terminal className="w-4 h-4 mr-2" />PHONE NUMBERS
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">Extracted from website content</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2">
+                    {report.phoneNumbers.map((phone, i) => (
+                      <div key={i} className="flex items-center gap-2 px-3 py-2 rounded border border-primary/30 bg-primary/5 font-mono text-sm">
+                        <span className="text-primary">📞</span>
+                        <span className="text-foreground font-medium">{phone}</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card className="border-border bg-card/50">
               <CardHeader>
                 <CardTitle className="text-sm font-mono tracking-widest text-primary flex items-center"><Mail className="w-4 h-4 mr-2" />EMAIL PATTERNS</CardTitle>
