@@ -1,23 +1,15 @@
-# OPEN-SOURCE-INTEL
-
+OPEN-SOURCE-INTEL
 Açık kaynak istihbaratı (OSINT) odaklı analiz ve raporlama çalışmaları için hazırlanmış monorepo projesi.
-
-## Proje Yapısı
-
-- `artifacts/osint-tool`: React / Vite tabanlı ön yüz uygulaması (`src/pages/home.tsx`, raporlama bileşenleri)
-- `artifacts/api-server`: Arka plan servisi
-- `lib`: Paylaşılan yardımcı kütüphaneler
-- `scripts`: Yardımcı betikler
-- `attached_assets`: Referans ve veri dosyaları
-
-## Yerel Kurulum ve Çalıştırma
-
-Bu proje `pnpm` çalışma alanı (workspace) kullanır:
-
-```bash
+Proje Yapısı
+artifacts/osint-tool: React / Vite tabanlı ön yüz uygulaması (src/pages/home.tsx, raporlama bileşenleri)
+artifacts/api-server: Arka plan servisi
+lib: Paylaşılan yardımcı kütüphaneler
+scripts: Yardımcı betikler
+attached_assets: Referans ve veri dosyaları
+Yerel Kurulum ve Çalıştırma
+Bu proje pnpm çalışma alanı (workspace) kullanır:
 pnpm install
 Ön yüzü yerel ortamda başlatmak için:
-Bash
 cd artifacts/osint-tool
 PORT=5173 BASE_PATH=/ pnpm dev
 Uygulama varsayılan olarak http://localhost:5173 adresinde açılır.
