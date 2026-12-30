@@ -117,7 +117,7 @@ export default function Home() {
                   <Activity className="w-4 h-4 mr-2" />
                   Recent Operations
                 </CardTitle>
-                {historyData && historyData.items.length >= 2 && (
+                {historyData && historyData?.items?.length >= 2 && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -136,7 +136,7 @@ export default function Home() {
                       <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
                     ))}
                   </div>
-                ) : historyData?.items && historyData.items.length > 0 ? (
+                ) : historyData?.items && historyData?.items?.length > 0 ? (
                   <div className="space-y-2">
                     {historyData.items.slice(0, 8).map((item) => (
                       <button
